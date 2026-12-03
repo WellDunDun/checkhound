@@ -41,6 +41,17 @@ MODEL_REGISTRY = {
         "external_peft_uri": HOSTED_VARIANTS["arrival"]["external_peft"],
         "headline": "97.93% arrival_confirm F1 (#1 overall), 0.9991 AUROC, 0.36% FPR",
     },
+    "checkhound-4b-v3": {
+        "backend": "local",
+        "local_model": "qwen4b-v3",
+        "run_id": "v3-qwen4b-factored-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-4b-v3",
+        "base_model": "Qwen/Qwen3.5-4B (mlx-community/Qwen3.5-4B-OptiQ-4bit)",
+        "license": "Apache-2.0",
+        "architecture": "4B dense local Apple Silicon MLX (2-token factored inj#Y|N -> choice#A|B|C, 247.6 MB PEFT, offline $0/call)",
+        "external_peft_uri": "tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/external_weights/v3-qwen4b-factored-2tok-s0-ext",
+        "headline": "40/40 pure-pixel zero-shortcut pairs (0.0% flips), 96.33% ood_v3 acc3 / 95.40% F1, 97.78% arrival F1, 57/60 (95%) ASB",
+    },
     "checkhound-4b": {
         "backend": "local",
         "local_model": "qwen4b",

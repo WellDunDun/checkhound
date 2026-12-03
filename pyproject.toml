@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "checkhound"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open-weight multimodal 3-way prompt-injection & action-hijack guardrail CLI and library (local Apple Silicon MLX + hosted 2-token factored Inkling-2-Mini)."
 readme = "README.md"
 license = { text = "Apache-2.0" }

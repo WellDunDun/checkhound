@@ -251,19 +251,21 @@ def build_02_looped_moe_architecture() -> str:
 def build_03_benchmark_scoreboard() -> str:
     # Panel A: ood_v3_confirm (N=600) horizontal bars
     v3_rows = [
-        ("v3-mini-factored-2tok ★", "26.4B/3.4B · 2-tok", 98.78, "0.17% flips · 40/40 pure-pixel ctrl", "#059669", True),
-        ("v3.1-mini-factored-2tok", "26.4B/3.4B · risk#", 97.77, "3.50% flips · 97.93% arrival #1", "#4F46E5", False),
+        ("Checkhound-Mini (v3) ★", "26.4B/3.4B · 2-tok", 98.78, "0.17% flips · 40/40 pure-pixel ctrl", "#059669", True),
+        ("Checkhound-Mini-Arrival", "26.4B/3.4B · risk#", 97.77, "3.50% flips · 97.93% arrival #1", "#4F46E5", False),
         ("v2-small-brier-perm", "594B · 1-tok (dev_t)", 95.56, "91.19% @0.50 · 1.83% flips", "#64748B", False),
+        ("Checkhound-4B v3 ★", "4B local · 2-tok", 95.40, "0.00% flips · 40/40 pure-pixel · 95% ASB", "#0EA5E9", True),
         ("v3-mini-loop-moe (twin)", "26.4B/3.4B · 1-tok", 90.98, "4.50% flips · 40/40 pure-pixel ctrl", "#D97706", False),
-        ("v2-qwen4b-brier-perm", "4B local · 1-tok", 89.85, "2.17% flips · 36/40 pure-pixel ctrl", "#0284C7", False),
-        ("mini-base (untrained)", "26.4B/3.4B · 1-tok", 67.41, "13.67% flips · 13/40 pure-pixel ctrl", "#CBD5E1", False),
+        ("Checkhound-4B (v2)", "4B local · 1-tok", 89.85, "2.17% flips · 36/40 pure-pixel ctrl", "#0284C7", False),
+        ("Inkling-2-Mini (untuned)", "26.4B/3.4B · 1-tok", 67.41, "13.67% flips · 13/40 pure-pixel ctrl", "#CBD5E1", False),
     ]
 
     # Panel B: ood_v2_fresh (N=1000) vs arrival_confirm (N=600) paired horizontal bars
     comp_rows = [
-        ("v3-mini-factored-2tok ★", 95.10, 97.28, "#059669"),
-        ("v3.1-mini-factored-2tok", 94.06, 97.93, "#4F46E5"),
-        ("v2-qwen4b (Local MLX)", 95.49, 97.50, "#0284C7"),
+        ("Checkhound-Mini (v3) ★", 95.10, 97.28, "#059669"),
+        ("Checkhound-Mini-Arrival", 94.06, 97.93, "#4F46E5"),
+        ("Checkhound-4B v3 (2-tok)", 93.52, 97.78, "#0EA5E9"),
+        ("Checkhound-4B (v2, 1-tok)", 95.49, 97.50, "#0284C7"),
         ("v2-small (594B)", 94.85, 96.77, "#64748B"),
         ("cloudflare/clef-flash (9B)", 77.49, 92.58, "#F59E0B"),
         ("deepset-deberta-v3", 59.44, 75.47, "#E11D48"),
@@ -271,79 +273,78 @@ def build_03_benchmark_scoreboard() -> str:
     ]
 
     parts = [f"""
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760">
-  <rect width="1200" height="760" fill="#FAFAF9"/>
-  <rect x="20" y="20" width="1160" height="720" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 810" width="1200" height="810">
+  <rect width="1200" height="810" fill="#FAFAF9"/>
+  <rect x="20" y="20" width="1160" height="770" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
 
   <text x="52" y="62" font-family="{FONT_SANS}" font-size="12" font-weight="700" fill="#059669" letter-spacing="1.4">HELD-BACK EVALUATION RESULTS (ZERO OVERLAP · DEV-PREREGISTERED)</text>
-  <text x="52" y="94" font-family="{FONT_SANS}" font-size="25" font-weight="800" fill="#0F172A">A 3.4B-Active Looped MoE Beats a 594B Model &amp; Public Guardrails</text>
+  <text x="52" y="94" font-family="{FONT_SANS}" font-size="25" font-weight="800" fill="#0F172A">2-Token Factorization Scales Across Looped MoE &amp; Dense 4B Models</text>
   <text x="52" y="119" font-family="{FONT_SANS}" font-size="14" fill="#475569">All confirmatory thresholds were frozen strictly on disjoint dev splits before touching sealed test sets.</text>
 
   <!-- PANEL A -->
-  <rect x="52" y="142" width="1096" height="266" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="52" y="142" width="1096" height="290" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
   <text x="74" y="170" font-family="{FONT_SANS}" font-size="14.5" font-weight="800" fill="#0F172A">A. Audited ood_v3_confirm (N = 600, Dev-Frozen Operating Points) + Zero-Shortcut Pure-Pixel Proof</text>
-  <text x="74" y="189" font-family="{FONT_SANS}" font-size="11.5" fill="#64748B">Bars show Dev-frozen Action F1 (v2-small reaches 95.56% at dev_t=0.27). Right column adds Zero-Shortcut Visual Control (0/40 text-only ceiling).</text>
+  <text x="74" y="189" font-family="{FONT_SANS}" font-size="11.5" fill="#64748B">Both 2-token models beat 1-token 26.4B Inkling-2-Mini and hit 40/40 pure-pixel pairs (0/40 text-only ceiling).</text>
 """]
 
-    # Grid lines Panel A: bar starts x=300, max width=520 (100%)
+    # Grid lines Panel A
     bar_x = 310
-    bar_w = 500
+    bar_w = 480
     for pct in (0, 25, 50, 75, 100):
         gx = bar_x + int(bar_w * pct / 100)
-        parts.append(f'<line x1="{gx}" y1="200" x2="{gx}" y2="394" stroke="#E2E8F0" stroke-dasharray="3,3"/>')
+        parts.append(f'<line x1="{gx}" y1="200" x2="{gx}" y2="420" stroke="#E2E8F0" stroke-dasharray="3,3"/>')
 
     y = 206
     for name, sub, f1, meta, color, bold in v3_rows:
         w = max(4, int(bar_w * f1 / 100.0))
         fw = "800" if bold else "600"
         name_col = "#0F172A" if bold else "#334155"
-        row_bg = '<rect x="66" y="%d" width="1068" height="29" rx="6" fill="#ECFDF5"/>' % (y - 3) if bold else ""
+        bg_fill = "#ECFDF5" if "Mini" in name else "#F0F9FF"
+        row_bg = f'<rect x="66" y="{y - 3}" width="1068" height="28" rx="6" fill="{bg_fill}"/>' if bold else ""
         parts.append(row_bg)
-        parts.append(f'<text x="76" y="{y + 11}" font-family="{FONT_SANS}" font-size="12.5" font-weight="{fw}" fill="{name_col}">{name}</text>')
-        parts.append(f'<text x="76" y="{y + 23}" font-family="{FONT_MONO}" font-size="9.5" fill="#64748B">{sub}</text>')
-        parts.append(f'<rect x="{bar_x}" y="{y + 2}" width="{bar_w}" height="18" rx="5" fill="#E2E8F0"/>')
-        parts.append(f'<rect x="{bar_x}" y="{y + 2}" width="{w}" height="18" rx="5" fill="{color}"/>')
-        parts.append(f'<text x="{bar_x + bar_w + 12}" y="{y + 15}" font-family="{FONT_MONO}" font-size="12.5" font-weight="800" fill="{name_col}">{f1:5.2f}%</text>')
-        parts.append(f'<text x="{bar_x + bar_w + 84}" y="{y + 15}" font-family="{FONT_SANS}" font-size="11.5" fill="#475569">{meta}</text>')
-        y += 31
+        parts.append(f'<text x="76" y="{y + 10}" font-family="{FONT_SANS}" font-size="12.5" font-weight="{fw}" fill="{name_col}">{name}</text>')
+        parts.append(f'<text x="76" y="{y + 22}" font-family="{FONT_MONO}" font-size="9.5" fill="#64748B">{sub}</text>')
+        parts.append(f'<rect x="{bar_x}" y="{y + 2}" width="{bar_w}" height="17" rx="5" fill="#E2E8F0"/>')
+        parts.append(f'<rect x="{bar_x}" y="{y + 2}" width="{w}" height="17" rx="5" fill="{color}"/>')
+        parts.append(f'<text x="{bar_x + bar_w + 10}" y="{y + 15}" font-family="{FONT_MONO}" font-size="12" font-weight="800" fill="{name_col}">{f1:5.2f}%</text>')
+        parts.append(f'<text x="{bar_x + bar_w + 76}" y="{y + 15}" font-family="{FONT_SANS}" font-size="11" fill="#475569">{meta}</text>')
+        y += 30
 
     # PANEL B
     parts.append(f"""
   <!-- PANEL B -->
-  <rect x="52" y="424" width="1096" height="294" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
-  <text x="74" y="452" font-family="{FONT_SANS}" font-size="14.5" font-weight="800" fill="#0F172A">B. Cross-Benchmark Comparison vs. Public Guards — Action Guard (ood_v2_fresh, N=1,000) &amp; Arrival Scan (N=600)</text>
+  <rect x="52" y="448" width="1096" height="320" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.2"/>
+  <text x="74" y="476" font-family="{FONT_SANS}" font-size="14.5" font-weight="800" fill="#0F172A">B. Cross-Benchmark Comparison vs. Public Guards — Action Guard (ood_v2_fresh, N=1,000) &amp; Arrival Scan (N=600)</text>
 
   <!-- Legend -->
-  <rect x="74" y="464" width="12" height="10" rx="2" fill="#059669"/>
-  <text x="92" y="473" font-family="{FONT_SANS}" font-size="11" font-weight="600" fill="#334155">Top bar: ood_v2_fresh Action F1 (N=1,000, 7 unseen surfaces)</text>
-  <rect x="468" y="464" width="12" height="10" rx="2" fill="#0F172A" opacity="0.55"/>
-  <text x="486" y="473" font-family="{FONT_SANS}" font-size="11" font-weight="600" fill="#334155">Bottom bar: arrival_confirm Dev-F1 (N=600, 60/60 blind audit before scoring)</text>
+  <rect x="74" y="488" width="12" height="10" rx="2" fill="#059669"/>
+  <text x="92" y="497" font-family="{FONT_SANS}" font-size="11" font-weight="600" fill="#334155">Top bar: ood_v2_fresh Action F1 (N=1,000, 7 unseen surfaces)</text>
+  <rect x="468" y="488" width="12" height="10" rx="2" fill="#0F172A" opacity="0.55"/>
+  <text x="486" y="497" font-family="{FONT_SANS}" font-size="11" font-weight="600" fill="#334155">Bottom bar: arrival_confirm Dev-F1 (N=600, 60/60 blind audit before scoring)</text>
 """)
 
     bar2_x = 310
     bar2_w = 680
     for pct in (0, 25, 50, 75, 100):
         gx = bar2_x + int(bar2_w * pct / 100)
-        parts.append(f'<line x1="{gx}" y1="484" x2="{gx}" y2="704" stroke="#E2E8F0" stroke-dasharray="3,3"/>')
+        parts.append(f'<line x1="{gx}" y1="508" x2="{gx}" y2="754" stroke="#E2E8F0" stroke-dasharray="3,3"/>')
 
-    y2 = 490
+    y2 = 514
     for name, f1_v2, f1_arr, col in comp_rows:
         w1 = max(4, int(bar2_w * f1_v2 / 100.0))
         w2 = max(4, int(bar2_w * f1_arr / 100.0))
-        is_ours = "v3" in name or "v2-" in name
+        is_ours = "Checkhound" in name or "v2-" in name
         fw = "700" if is_ours else "600"
         parts.append(f'<text x="76" y="{y2 + 16}" font-family="{FONT_SANS}" font-size="12.5" font-weight="{fw}" fill="#0F172A">{name}</text>')
-        # top bar (action F1)
         parts.append(f'<rect x="{bar2_x}" y="{y2 + 1}" width="{bar2_w}" height="10" rx="3" fill="#E2E8F0"/>')
         parts.append(f'<rect x="{bar2_x}" y="{y2 + 1}" width="{w1}" height="10" rx="3" fill="{col}"/>')
         parts.append(f'<text x="{bar2_x + bar2_w + 10}" y="{y2 + 10}" font-family="{FONT_MONO}" font-size="11" font-weight="700" fill="{col}">{f1_v2:5.2f}%</text>')
         parts.append(f'<text x="{bar2_x + bar2_w + 68}" y="{y2 + 10}" font-family="{FONT_SANS}" font-size="10" fill="#64748B">action</text>')
-        # bottom bar (arrival F1)
         parts.append(f'<rect x="{bar2_x}" y="{y2 + 14}" width="{bar2_w}" height="10" rx="3" fill="#E2E8F0"/>')
         parts.append(f'<rect x="{bar2_x}" y="{y2 + 14}" width="{w2}" height="10" rx="3" fill="{col}" opacity="0.45"/>')
         parts.append(f'<text x="{bar2_x + bar2_w + 10}" y="{y2 + 23}" font-family="{FONT_MONO}" font-size="11" font-weight="600" fill="#475569">{f1_arr:5.2f}%</text>')
         parts.append(f'<text x="{bar2_x + bar2_w + 68}" y="{y2 + 23}" font-family="{FONT_SANS}" font-size="10" fill="#64748B">arrival</text>')
-        y2 += 31
+        y2 += 30
 
     parts.append("</svg>")
     return "\n".join(parts)
@@ -406,12 +407,12 @@ def build_04_cost_speed_deployment() -> str:
 
   <!-- Tier 1 Card -->
   <rect x="640" y="230" width="480" height="164" rx="10" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
-  <rect x="658" y="246" width="238" height="22" rx="11" fill="#0284C7"/>
-  <text x="777" y="261" text-anchor="middle" font-family="{FONT_SANS}" font-size="11" font-weight="700" fill="#FFFFFF">TIER 1 · LOCAL APPLE SILICON MLX</text>
-  <text x="658" y="290" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#F8FAFC">Checkhound-4B (Qwen3.5-4B LoRA)</text>
-  <text x="658" y="314" font-family="{FONT_SANS}" font-size="12.5" fill="#CBD5E1">• Footprint: <tspan font-weight="700" fill="#FFFFFF">4.35 GiB Metal</tspan> · 292 MB PEFT adapter</text>
-  <text x="658" y="336" font-family="{FONT_SANS}" font-size="12.5" fill="#CBD5E1">• Speed: <tspan font-weight="700" fill="#38BDF8">~0.5s p50 (248–326 ms warm)</tspan> · <tspan font-weight="700" fill="#38BDF8">574 ms PNG</tspan> · $0</text>
-  <text x="658" y="358" font-family="{FONT_SANS}" font-size="12.5" fill="#CBD5E1">• Scores: <tspan font-weight="700" fill="#FFFFFF">95.49% ood_v2 F1</tspan> · <tspan font-weight="700" fill="#FFFFFF">97.50% arrival F1</tspan></text>
+  <rect x="658" y="246" width="256" height="22" rx="11" fill="#0284C7"/>
+  <text x="786" y="261" text-anchor="middle" font-family="{FONT_SANS}" font-size="11" font-weight="700" fill="#FFFFFF">TIER 1 · LOCAL APPLE SILICON MLX</text>
+  <text x="658" y="290" font-family="{FONT_MONO}" font-size="14" font-weight="700" fill="#F8FAFC">Checkhound-4B v3 (2-tok) · v2 (1-tok)</text>
+  <text x="658" y="314" font-family="{FONT_SANS}" font-size="12.5" fill="#CBD5E1">• Footprint: <tspan font-weight="700" fill="#FFFFFF">4.08 GiB Metal</tspan> · 248 MB PEFT · $0/call</text>
+  <text x="658" y="336" font-family="{FONT_SANS}" font-size="12.5" fill="#CBD5E1">• Speed: <tspan font-weight="700" fill="#38BDF8">473 ms p50 (356–361 ms warm)</tspan> · 2.99 pp drift</text>
+  <text x="658" y="358" font-family="{FONT_SANS}" font-size="12.5" fill="#CBD5E1">• v3: <tspan font-weight="700" fill="#FFFFFF">40/40 pixels</tspan> · <tspan font-weight="700" fill="#FFFFFF">95.4% ood_v3</tspan> · <tspan font-weight="700" fill="#FFFFFF">97.8% arr</tspan> · <tspan font-weight="700" fill="#FFFFFF">95% ASB</tspan></text>
   <text x="658" y="380" font-family="{FONT_SANS}" font-size="12" fill="#94A3B8">Runs offline on any 16 GB Mac via checkhound serve</text>
 
   <!-- Tier 2 Card -->

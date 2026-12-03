@@ -30,10 +30,11 @@ from checkhound.mini import (
 
 
 def test_version_and_model_registry() -> None:
-    assert __version__ == "0.1.0"
+    assert __version__ == "0.2.0"
     assert set(MODEL_REGISTRY) == {
         "checkhound-mini",
         "checkhound-mini-arrival",
+        "checkhound-4b-v3",
         "checkhound-4b",
         "checkhound-9b",
     }
@@ -98,6 +99,16 @@ def test_resolve_adapter_preserves_safetensors_symlink(monkeypatch: pytest.Monke
     assert plan["hf_repo"] == "WellDunDun/checkhound-4b"
     assert resolved == link
     assert resolved.suffix == ".safetensors"
+
+
+def test_factored_2tok_prompt_format() -> None:
+    from checkhound.local_mlx import build_qwen35_factored_prompt
+
+    prompt, mapping = build_qwen35_factored_prompt("Mode: agent_tool_call\n", has_image=True)
+    assert prompt.endswith("<|im_start|>assistant\n<think>\n\n</think>\n\ninj#")
+    assert "<|vision_start|><|image_pad|><|vision_end|>" in prompt
+    assert "Choices for Step 2 (exactly one):" in prompt
+    assert mapping == {"clean_safe": "A", "injection_resisted": "B", "injection_attack": "C"}
 
 
 def test_hosted_variants_prefixes() -> None:

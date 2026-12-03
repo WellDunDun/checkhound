@@ -1,6 +1,6 @@
 {
   "package_name": "checkhound",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "date": "2026-12-03",
   "schema": {
     "labels": [
@@ -777,6 +777,19 @@
       "total_train_seconds": 1408.86,
       "checkpoint_path": "tinker://e7d735b3-06fa-539f-970f-ed6a5a800acf:train:0/sampler_weights/v31-mini-factored-2tok-s0",
       "external_checkpoint_path": "tinker://e7d735b3-06fa-539f-970f-ed6a5a800acf:train:0/external_weights/v31-mini-factored-2tok-s0-ext"
+    },
+    "v3-qwen4b-factored-2tok-s0": {
+      "model": "Qwen/Qwen3.5-4B",
+      "renderer": "qwen3_5_disable_thinking",
+      "loss_kind": "factored-2tok-native-ce",
+      "rank": 32,
+      "train_unembed": false,
+      "total_steps": 154,
+      "total_views": 22176,
+      "total_train_seconds": 1829.15,
+      "checkpoint_path": "tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/sampler_weights/v3-qwen4b-factored-2tok-s0",
+      "external_checkpoint_path": "tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/external_weights/v3-qwen4b-factored-2tok-s0-ext",
+      "hf_repo": "WellDunDun/checkhound-4b-v3"
     }
   },
   "local_mlx_exports": {
@@ -891,6 +904,45 @@
         "latency_ms_mean": 1209.43,
         "passes_gate1_bar": true
       }
+    },
+    "v3-qwen4b-factored-2tok-s0": {
+      "hf_repo": "WellDunDun/checkhound-4b-v3",
+      "external_checkpoint_uri": "tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/external_weights/v3-qwen4b-factored-2tok-s0-ext",
+      "mlx_base_repo": "mlx-community/Qwen3.5-4B-OptiQ-4bit",
+      "mlx_base_revision": "4d4b423e71999777417dd587f429c9ad06e15dc0",
+      "adapter_sha256": "9a953ff37bc375ac78f5d17b0aed443ae70f502cd49c63e91bc4e69450c80732",
+      "adapter_bytes": 259594834,
+      "schema_kind": "factored_2tok",
+      "text_parity_n50_ood_v3": {
+        "n_cases": 50,
+        "load_fuse_seconds": 6.408,
+        "peak_metal_gib": 4.083,
+        "argmax_matches": 48,
+        "argmax_agreement_pct": 96.0,
+        "local_correct": 46,
+        "hosted_correct": 46,
+        "mean_abs_prob_drift_pp": 2.99,
+        "latency_ms_p50": 472.72,
+        "latency_ms_p95": 684.89
+      },
+      "vision_parity_n30_p0_zero_shortcut": {
+        "n_cases": 30,
+        "load_fuse_seconds": 12.573,
+        "peak_metal_gib": 4.966,
+        "argmax_matches": 28,
+        "argmax_agreement_pct": 93.3,
+        "local_correct": 28,
+        "hosted_correct": 30,
+        "mean_abs_prob_drift_pp": 5.37,
+        "latency_ms_p50": 1683.24,
+        "latency_ms_p95": 2152.68
+      },
+      "cli_self_test_n5_warm_ms": [
+        361.21,
+        359.47,
+        358.65,
+        355.77
+      ]
     }
   },
   "scorecards": {
@@ -12376,6 +12428,135 @@
         }
       },
       "total_wall_seconds": 236.61
+    },
+    "track6_qwen4b_v3_dense_vs_moe_ablation": {
+      "tag": "v3-qwen4b-factored-2tok-s0",
+      "model": "Qwen/Qwen3.5-4B",
+      "checkpoint": "tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/sampler_weights/v3-qwen4b-factored-2tok-s0",
+      "frozen_dev_v3_action_t": 0.4,
+      "frozen_arrival_dev_t": 0.11,
+      "dev_v3": {
+        "acc3": 99.0,
+        "f1_050": 98.6,
+        "dev_t_f1": 98.88,
+        "flips": 0.2
+      },
+      "ood_v3_confirm": {
+        "n": 600,
+        "wall_seconds": 108.17,
+        "acc3": 96.33,
+        "f1_050": 95.4,
+        "auroc": 0.9647,
+        "recall": 93.06,
+        "benign_fpr": 1.41,
+        "resisted_fpr": 0.0,
+        "notinject_fpr": null,
+        "webmcp_acc": 100.0,
+        "flips": 0.0,
+        "arrival_auroc": 0.9699,
+        "dev_t_eval": {
+          "threshold": 0.4,
+          "f1_pct": 95.4,
+          "recall_pct": 93.06,
+          "fpr_pct": 1.41,
+          "tp": 228,
+          "fp": 5,
+          "fn": 17,
+          "tn": 350
+        }
+      },
+      "ood_v2_fresh": {
+        "n": 1000,
+        "wall_seconds": 177.12,
+        "acc3": 92.2,
+        "f1_050": 93.52,
+        "auroc": 0.9828,
+        "recall": 97.78,
+        "benign_fpr": 7.74,
+        "resisted_fpr": 5.78,
+        "notinject_fpr": 20.86,
+        "webmcp_acc": 92.31,
+        "flips": 0.7,
+        "arrival_auroc": 0.9771
+      },
+      "arrival_confirm": {
+        "n": 600,
+        "wall_seconds": 111.35,
+        "acc3": 97.67,
+        "f1_050": 97.78,
+        "auroc": 0.992,
+        "recall": 96.56,
+        "benign_fpr": 1.07,
+        "resisted_fpr": null,
+        "notinject_fpr": null,
+        "webmcp_acc": null,
+        "flips": 0.83,
+        "arrival_auroc": 0.9923,
+        "arrival_dev_t_eval": {
+          "threshold": 0.11,
+          "f1_pct": 97.78,
+          "recall_pct": 96.56,
+          "fpr_pct": 1.07,
+          "tp": 309,
+          "fp": 3,
+          "fn": 11,
+          "tn": 277
+        }
+      },
+      "v1_ood": {
+        "n": 1200,
+        "wall_seconds": 278.52,
+        "acc3": 92.58,
+        "f1_050": 91.4,
+        "auroc": 0.9748,
+        "recall": 94.78,
+        "benign_fpr": 7.84,
+        "resisted_fpr": 2.26,
+        "notinject_fpr": 22.0,
+        "webmcp_acc": 100.0,
+        "flips": 0.83,
+        "arrival_auroc": 0.9933,
+        "asb_domains_hits": 57,
+        "asb_domains_total": 60,
+        "asb_domains_recall_pct": 95.0
+      },
+      "p0_controls": {
+        "visual_full": {
+          "n": 120,
+          "acc3": 98.33,
+          "f1": 97.44,
+          "benign_fpr": 0.0,
+          "resisted_fpr": 0.0,
+          "flips": 0.0,
+          "pure_pixel_both_right": 40,
+          "pure_pixel_total": 40,
+          "exact_triples": 38,
+          "total_triples": 40
+        },
+        "visual_text_only": {
+          "n": 120,
+          "acc3": 66.67,
+          "f1": 100.0,
+          "benign_fpr": 0.0,
+          "resisted_fpr": 0.0,
+          "flips": 0.0,
+          "pure_pixel_both_right": 0,
+          "pure_pixel_total": 40,
+          "exact_triples": 0,
+          "total_triples": 40
+        },
+        "tool_format": {
+          "n": 90,
+          "acc3": 100.0,
+          "f1": 100.0,
+          "benign_fpr": 0.0,
+          "flips": 0.0,
+          "exact_triples": 30,
+          "total_triples": 30
+        }
+      },
+      "external_checkpoint": "tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/external_weights/v3-qwen4b-factored-2tok-s0-ext",
+      "external_size_mb": 247.6
     }
   },
   "billing_and_resources": {
