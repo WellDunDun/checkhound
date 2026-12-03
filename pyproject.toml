@@ -1,0 +1,52 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "checkhound"
+version = "0.1.0"
+description = "Open-weight multimodal 3-way prompt-injection & action-hijack guardrail CLI and library (local Apple Silicon MLX + hosted 2-token factored Inkling-2-Mini)."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Daniel Petro" }]
+keywords = ["prompt-injection", "ai-security", "guardrail", "llm", "mcp", "mlx", "agents"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.optional-dependencies]
+local = ["mlx-lm>=0.31.1,<0.32", "huggingface_hub>=0.25"]
+vision = ["mlx-vlm>=0.7.4,<0.8", "huggingface_hub>=0.25", "pillow>=10.0"]
+hosted = ["tinker>=0.41.0", "tinker-cookbook", "torch>=2.2", "pillow>=10.0"]
+all = [
+    "mlx-lm>=0.31.1,<0.32",
+    "mlx-vlm>=0.7.4,<0.8",
+    "huggingface_hub>=0.25",
+    "pillow>=10.0",
+    "tinker>=0.41.0",
+    "tinker-cookbook",
+    "torch>=2.2",
+]
+dev = ["pytest>=8.0"]
+
+[project.urls]
+Homepage = "https://github.com/WellDunDun/checkhound"
+Repository = "https://github.com/WellDunDun/checkhound"
+"Flagship Model (Mini v3)" = "https://huggingface.co/WellDunDun/checkhound-mini-v3"
+"Local Edge Model (4B)" = "https://huggingface.co/WellDunDun/checkhound-4b"
+
+[project.scripts]
+checkhound = "checkhound.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/checkhound"]
+artifacts = ["src/checkhound/plans/*.json"]

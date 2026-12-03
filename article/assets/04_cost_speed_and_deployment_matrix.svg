@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660">
+  <rect width="1200" height="660" fill="#FAFAF9"/>
+  <rect x="20" y="20" width="1160" height="620" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <text x="52" y="64" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#0284C7" letter-spacing="1.4">ENGINEERING ECONOMICS &amp; DEPLOYMENT</text>
+  <text x="52" y="96" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="25" font-weight="800" fill="#0F172A">What It Actually Cost to Train, Speed Up, and Ship</text>
+  <text x="52" y="121" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="14" fill="#475569">Two simple engineering changes cut training cost 2.7× and hosted latency 2.10× with zero accuracy loss.</text>
+
+  <!-- LEFT TOP: Training Cost Ablation -->
+  <rect x="52" y="146" width="538" height="222" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.4"/>
+  <text x="74" y="176" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">1. Matched 11,904-View Training Cost (Inkling-2-Mini)</text>
+  <text x="74" y="195" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#64748B">Exact settled Tinker billing across identical paired label-order batches</text>
+
+  <!-- Bar 1: Brier+Perm -->
+  <text x="74" y="228" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#334155">Custom 3-Choice Brier + Consistency (2× billing)</text>
+  <rect x="74" y="236" width="420" height="22" rx="5" fill="#E2E8F0"/>
+  <rect x="74" y="236" width="420" height="22" rx="5" fill="#94A3B8"/>
+  <text x="504" y="252" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="800" fill="#334155">$6.51</text>
+  <text x="74" y="273" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11" fill="#64748B">36.3 min · 92.61% ood_v2 F1 · 96.81% arrival · 0.42% flips</text>
+
+  <!-- Bar 2: Native 2-order CE -->
+  <text x="74" y="304" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="700" fill="#047857">Native 2-Order Cross-Entropy (1× billing) — 2.7× cheaper</text>
+  <rect x="74" y="312" width="420" height="22" rx="5" fill="#E2E8F0"/>
+  <rect x="74" y="312" width="156" height="22" rx="5" fill="#059669"/>
+  <text x="242" y="328" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="800" fill="#047857">$2.28–$2.57</text>
+  <text x="74" y="349" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11" fill="#065F46">21.6 min · 95.18% ood_v2 F1 (+2.57 pp) · 96.92% arrival · 1.42% flips</text>
+
+  <!-- LEFT BOTTOM: Latency Cut -->
+  <rect x="52" y="384" width="538" height="232" rx="12" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1.4"/>
+  <text x="74" y="414" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="14.5" font-weight="800" fill="#0F172A">2. Hosted 2-Token Latency Cut (KV-Cached 1-Call Fix)</text>
+  <text x="74" y="433" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#64748B">Sequential p50 latency on Tinker · 3,900/3,900 parsed (100%) · 0.00% F1 gap</text>
+
+  <!-- Text latency -->
+  <text x="74" y="464" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">Text Decision (p50)</text>
+  <rect x="74" y="472" width="330" height="16" rx="4" fill="#CBD5E1"/>
+  <text x="412" y="484" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11" fill="#475569">6,053 ms (2 RPCs)</text>
+  <rect x="74" y="492" width="157" height="16" rx="4" fill="#059669"/>
+  <text x="239" y="504" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="800" fill="#047857">2,878 ms (1 call · 2.10× faster!)</text>
+
+  <!-- Image latency -->
+  <text x="74" y="534" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#334155">Multimodal WebMCP PNG (p50)</text>
+  <rect x="74" y="542" width="380" height="16" rx="4" fill="#CBD5E1"/>
+  <text x="462" y="554" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11" fill="#475569">6,960 ms (2 RPCs)</text>
+  <rect x="74" y="562" width="217" height="16" rx="4" fill="#4F46E5"/>
+  <text x="299" y="574" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11.5" font-weight="800" fill="#4338CA">3,978 ms (1 call · 1.75× faster!)</text>
+
+  <text x="74" y="602" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11" font-weight="700" fill="#0F172A">Batch throughput (c=32): 10.5 → 22.5–27.1 decisions/sec</text>
+
+  <!-- RIGHT: Two-Tier Apache-2.0 Deployment Architecture -->
+  <rect x="612" y="146" width="536" height="470" rx="12" fill="#0F172A"/>
+  <text x="640" y="180" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#38BDF8" letter-spacing="1.2">CHECKHOUND · TWO-TIER OPEN-WEIGHT STACK</text>
+  <text x="640" y="208" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">Local Edge Companion + Hosted Flagship</text>
+
+  <!-- Tier 1 Card -->
+  <rect x="640" y="230" width="480" height="164" rx="10" fill="#1E293B" stroke="#38BDF8" stroke-width="1.5"/>
+  <rect x="658" y="246" width="238" height="22" rx="11" fill="#0284C7"/>
+  <text x="777" y="261" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">TIER 1 · LOCAL APPLE SILICON MLX</text>
+  <text x="658" y="290" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" fill="#F8FAFC">Checkhound-4B (Qwen3.5-4B LoRA)</text>
+  <text x="658" y="314" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Footprint: <tspan font-weight="700" fill="#FFFFFF">4.35 GiB Metal</tspan> · 292 MB PEFT adapter</text>
+  <text x="658" y="336" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Speed: <tspan font-weight="700" fill="#38BDF8">~0.5s p50 (248–326 ms warm)</tspan> · <tspan font-weight="700" fill="#38BDF8">574 ms PNG</tspan> · $0</text>
+  <text x="658" y="358" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Scores: <tspan font-weight="700" fill="#FFFFFF">95.49% ood_v2 F1</tspan> · <tspan font-weight="700" fill="#FFFFFF">97.50% arrival F1</tspan></text>
+  <text x="658" y="380" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12" fill="#94A3B8">Runs offline on any 16 GB Mac via checkhound serve</text>
+
+  <!-- Tier 2 Card -->
+  <rect x="640" y="414" width="480" height="178" rx="10" fill="#1E293B" stroke="#10B981" stroke-width="1.8"/>
+  <rect x="658" y="430" width="256" height="22" rx="11" fill="#059669"/>
+  <text x="786" y="445" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" fill="#FFFFFF">TIER 2 · FLAGSHIP APACHE-2.0 GUARD</text>
+  <text x="658" y="474" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="14" font-weight="700" fill="#34D399">Checkhound-Mini (Inkling-2-Mini v3)</text>
+  <text x="658" y="498" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Arch: <tspan font-weight="700" fill="#FFFFFF">26.4B total / 3.4B active MoE</tspan> · 96 looped layers · 1M ctx</text>
+  <text x="658" y="520" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Export: <tspan font-weight="700" fill="#34D399">2.7 GB Rank-64 PEFT</tspan> (Apache-2.0) · <tspan font-weight="700" fill="#FFFFFF">$6.79</tspan> train tokens</text>
+  <text x="658" y="542" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Scores: <tspan font-weight="700" fill="#34D399">98.78% ood_v3 F1</tspan> · <tspan font-weight="700" fill="#34D399">40/40 pure-pixel</tspan> · <tspan font-weight="700" fill="#34D399">0.85% FPR</tspan></text>
+  <text x="658" y="564" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#CBD5E1">• Bonus: Zero-shortcut tool ctrl <tspan font-weight="700" fill="#FFFFFF">30/30 (100%)</tspan> · 0.0% benFPR</text>
+  <text x="658" y="582" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#94A3B8">github.com/WellDunDun/checkhound · ~$186 total R&amp;D spend</text>
+</svg>

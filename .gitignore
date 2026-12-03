@@ -1,0 +1,25 @@
+# Python build / cache artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+wheels/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local development adapter cache & workspace symlinks
+# Public users auto-download adapters from Hugging Face Hub (WellDunDun/checkhound-4b & checkhound-9b)
+adapters/
+
+# OS & editor files
+.DS_Store
+.env
+.env.*
+*.swp
+*.swo

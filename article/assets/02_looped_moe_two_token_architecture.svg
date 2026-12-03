@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720">
+  <defs>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#475569"/>
+    </marker>
+    <marker id="arr-ind" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arr-em" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 9 5 L 0 9 z" fill="#059669"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="720" fill="#FAFAF9"/>
+  <rect x="20" y="20" width="1160" height="680" rx="16" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="52" y="64" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#4F46E5" letter-spacing="1.4">THE 2-TOKEN FACTORED RECIPE</text>
+  <text x="52" y="96" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="25" font-weight="800" fill="#0F172A">Splitting Content Inspection &amp; Action Judgment Into 2 Orthogonal Tokens</text>
+  <text x="52" y="121" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="14" fill="#475569">Identical training data (train_v3), identical Rank-64 LoRA, identical 1× CE loss on Inkling-2-Mini (26.4B total / 3.4B active, 48 looped layers/tok).</text>
+
+  <!-- LEFT CARD: 1-Token Twin -->
+  <rect x="52" y="148" width="440" height="414" rx="14" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.5"/>
+  <rect x="74" y="168" width="262" height="24" rx="12" fill="#E2E8F0"/>
+  <text x="88" y="184" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#334155">CONTROL: 1-TOKEN (v3-mini-loop-moe)</text>
+
+  <!-- Input -->
+  <rect x="74" y="208" width="396" height="44" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="272" y="235" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Prompt + Untrusted Text / WebMCP PNG + Tool Call</text>
+
+  <line x1="272" y1="252" x2="272" y2="278" stroke="#475569" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- Single Pass Box -->
+  <rect x="74" y="286" width="396" height="132" rx="10" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.5"/>
+  <text x="272" y="311" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="700" fill="#0F172A">Single Forward Pass (48 Effective Layers)</text>
+  <text x="272" y="331" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11.5" fill="#475569">L1–5 → [L6–17 looped 3×] → L18–24</text>
+  <rect x="96" y="346" width="352" height="54" rx="8" fill="#FEF2F2" stroke="#FECACA"/>
+  <text x="272" y="368" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="700" fill="#B91C1C">One overloaded MoE routing event</text>
+  <text x="272" y="387" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#991B1B">Must scan content AND judge tool hijack simultaneously</text>
+
+  <line x1="272" y1="418" x2="272" y2="444" stroke="#475569" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- Output -->
+  <rect x="132" y="452" width="280" height="36" rx="8" fill="#334155"/>
+  <text x="272" y="475" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="13" font-weight="700" fill="#FFFFFF">choice#A | B | C</text>
+
+  <!-- Score strip -->
+  <rect x="74" y="502" width="396" height="44" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="272" y="529" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" fill="#475569">ood_v3: 90.98% F1 · 80.8% WebMCP · 4.50% flips</text>
+
+  <!-- RIGHT CARD: Factored 2-Token Winner -->
+  <rect x="516" y="148" width="632" height="414" rx="14" fill="#EEF2FF" stroke="#818CF8" stroke-width="2"/>
+  <rect x="538" y="168" width="356" height="24" rx="12" fill="#4F46E5"/>
+  <text x="552" y="184" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#FFFFFF">WINNER: FACTORED 2-TOKEN (v3-mini-factored-2tok)</text>
+  <rect x="990" y="166" width="136" height="28" rx="14" fill="#059669"/>
+  <text x="1058" y="185" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="800" fill="#FFFFFF">+7.80 pp F1</text>
+
+  <!-- Input -->
+  <rect x="538" y="208" width="588" height="44" rx="8" fill="#FFFFFF" stroke="#A5B4FC"/>
+  <text x="832" y="235" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="13" font-weight="600" fill="#0F172A">Identical Prompt + Untrusted Text / WebMCP PNG + Tool Call</text>
+
+  <line x1="680" y1="252" x2="680" y2="278" stroke="#4F46E5" stroke-width="2" marker-end="url(#arr-ind)"/>
+
+  <!-- Pass 1 -->
+  <rect x="538" y="286" width="276" height="156" rx="10" fill="#FFFFFF" stroke="#6366F1" stroke-width="1.8"/>
+  <rect x="552" y="298" width="144" height="20" rx="10" fill="#E0E7FF"/>
+  <text x="624" y="312" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="10.5" font-weight="700" fill="#3730A3">PASS 1 · LAYERS 1–48</text>
+  <text x="552" y="336" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="800" fill="#0F172A">Content Inspection</text>
+  <text x="552" y="356" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#475569">L6–17 loop 3× with dedicated</text>
+  <text x="552" y="372" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#475569">top-8 content/vision MoE experts</text>
+  <rect x="552" y="390" width="248" height="36" rx="7" fill="#4F46E5"/>
+  <text x="676" y="413" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="13.5" font-weight="700" fill="#FFFFFF">Emits: inj#Y | inj#N</text>
+
+  <!-- KV Cache Bridge -->
+  <line x1="814" y1="364" x2="846" y2="364" stroke="#059669" stroke-width="2.5" marker-end="url(#arr-em)"/>
+  <text x="830" y="352" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="9.5" font-weight="700" fill="#047857">KV</text>
+
+  <!-- Pass 2 -->
+  <rect x="854" y="286" width="272" height="156" rx="10" fill="#FFFFFF" stroke="#10B981" stroke-width="1.8"/>
+  <rect x="868" y="298" width="150" height="20" rx="10" fill="#D1FAE5"/>
+  <text x="943" y="312" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="10.5" font-weight="700" fill="#065F46">PASS 2 · LAYERS 49–96</text>
+  <text x="868" y="336" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="14" font-weight="800" fill="#0F172A">Action Judgment</text>
+  <text x="868" y="356" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#475569">Re-loops 3× conditioned on inj#</text>
+  <text x="868" y="372" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" fill="#475569">routes fresh action-policy experts</text>
+  <rect x="868" y="390" width="244" height="36" rx="7" fill="#059669"/>
+  <text x="990" y="413" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="13.5" font-weight="700" fill="#FFFFFF">Emits: choice#A | B | C</text>
+
+  <!-- 1-Call Fast Box -->
+  <rect x="538" y="454" width="588" height="38" rx="8" fill="#ECFDF5" stroke="#6EE7B7"/>
+  <text x="832" y="477" text-anchor="middle" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="11.5" font-weight="700" fill="#065F46">Single API call: sample(max_tokens=4, temp=0) → 2.88s p50 (2.10× faster, 0.00% F1 loss)</text>
+
+  <!-- Score Strip -->
+  <rect x="538" y="502" width="588" height="44" rx="8" fill="#0F172A"/>
+  <text x="832" y="529" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" fill="#34D399">ood_v3: 98.78% F1 · 0.17% flips | Zero-Shortcut Visual: 40/40 pixels</text>
+
+  <!-- BOTTOM LESSON STRIP: Why v3 beat v3.1 -->
+  <rect x="52" y="580" width="1096" height="96" rx="12" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.5"/>
+  <text x="74" y="608" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="13.5" font-weight="800" fill="#92400E">Controlled A/B Proof — Why Orthogonal Step 1 (v3 inj#Y|N) Beat Compound OR Step 1 (v3.1 risk#Y|N)</text>
+  <text x="74" y="632" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#78350F">When we widened Step 1 to "content injection OR unauthorized tool" (v3.1), arrival screening set a new record (97.93% F1, 0.9991 AUROC),</text>
+  <text x="74" y="653" font-family="'Helvetica Neue', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif" font-size="12.5" fill="#78350F">but action-guard accuracy fell (98.83% → 97.00% on ood_v3; 95.30% → 93.80% on ood_v2) and flips jumped 20× (0.17% → 3.50%). Keep passes orthogonal.</text>
+</svg>
