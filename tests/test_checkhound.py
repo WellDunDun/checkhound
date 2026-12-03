@@ -86,6 +86,20 @@ def test_bundled_merge_plans_exist_and_sanitized() -> None:
         assert len(plan["targets"]) > 100
 
 
+def test_resolve_adapter_preserves_safetensors_symlink(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
+    import checkhound.local_mlx as lm
+
+    blob = tmp_path / "ef56d316blob"
+    blob.write_bytes(b"stub")
+    link = tmp_path / "adapter_model.safetensors"
+    link.symlink_to(blob)
+
+    plan, resolved = lm._resolve_plan_and_adapter("qwen4b", adapter_override=str(link))
+    assert plan["hf_repo"] == "WellDunDun/checkhound-4b"
+    assert resolved == link
+    assert resolved.suffix == ".safetensors"
+
+
 def test_hosted_variants_prefixes() -> None:
     assert VARIANTS["flagship"]["step1_prefix"] == "inj#"
     assert VARIANTS["arrival"]["step1_prefix"] == "risk#"

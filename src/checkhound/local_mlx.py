@@ -184,16 +184,16 @@ def _resolve_plan_and_adapter(model_key: str, adapter_override: str | None = Non
     plan_file = spec["plan_file"] if spec["plan_file"].is_file() else spec["fallback_plan_file"]
     plan = json.loads(plan_file.read_text(encoding="utf-8"))
     if adapter_override:
-        adapter_path = pathlib.Path(adapter_override).expanduser().resolve()
+        adapter_path = pathlib.Path(adapter_override).expanduser()
     elif spec["adapter_link"].is_file():
-        adapter_path = spec["adapter_link"].resolve()
+        adapter_path = spec["adapter_link"]
     elif plan.get("adapter_path") and pathlib.Path(plan["adapter_path"]).expanduser().is_file():
-        adapter_path = pathlib.Path(plan["adapter_path"]).expanduser().resolve()
+        adapter_path = pathlib.Path(plan["adapter_path"]).expanduser()
     else:
         from huggingface_hub import hf_hub_download
 
         hf_repo = plan.get("hf_repo") or spec["hf_repo"]
-        adapter_path = pathlib.Path(hf_hub_download(repo_id=hf_repo, filename="adapter_model.safetensors")).resolve()
+        adapter_path = pathlib.Path(hf_hub_download(repo_id=hf_repo, filename="adapter_model.safetensors"))
     if not adapter_path.is_file():
         raise FileNotFoundError(
             f"Adapter weights not found at {adapter_path}. "
@@ -228,7 +228,7 @@ class LocalMLXPromptInjectionGuard:
             self.processor = None
 
         modules = dict(self.model.named_modules())
-        factors = mx.load(str(self.adapter_path))
+        factors = mx.load(str(self.adapter_path), format="safetensors")
         for name, parts in self.plan["targets"].items():
             _fuse_module(modules[name], parts, factors, float(self.plan["scale"]))
             for p in parts:
