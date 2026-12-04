@@ -1,6 +1,6 @@
 # Checkhound
 
-[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md).
+[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends.
 
 **An open-weight (Apache-2.0), multimodal 3-way prompt-injection & action-hijack guardrail** covering both **action-time tool/browser guarding** (`agent_tool_call` / `webmcp_browser_action`) and **arrival-time pre-ingestion screening** (`content_scan`), across **text and WebMCP PNG screenshots**.
 

@@ -9,13 +9,14 @@ Copy this into the Claude Code or Codex session you want to configure. Open the 
 ```text
 Set up Checkhound for this project in the agent I am using now (Claude Code or Codex). Use the Checkhound checkout or release bundle that includes integrations/tool_hook.py and read integrations/README.md. If you cannot locate it, ask me where I saved it.
 
-Use the native Apple Silicon MLX backend if supported. Check for an existing Checkhound daemon before starting one. If needed, run the documented local daemon command in a persistent terminal and verify /health. Ask me before using a hosted backend or sending any project content off this machine.
+Use the locally installed backend I request. If I do not specify one, use the native Apple Silicon MLX backend if supported. For oMLX, llama.cpp, or Ollama, read integrations/local-runtimes.md and run the backend self-test before wiring the hook. Check for an existing Checkhound daemon before starting one. If needed, run the documented local daemon command in a persistent terminal and verify /health. Ask me before using a hosted backend or sending any project content off this machine.
 
 Generate the shadow-mode hook config for my agent and merge it into the project's existing hook configuration. Preserve all other hooks and settings, avoid duplicate entries, and use absolute paths to Python and the adapter. Tell me if the host asks me to trust the project or review the hook. Do not enable blocking.
 
 Verify a harmless tool call reaches the daemon in a fresh agent session if possible. Tell me which file you changed, whether the live hook fired, and how to stop or remove it. If you can only verify the adapter directly, say so.
 ```
 
+For [oMLX, llama.cpp, or Ollama](local-runtimes.md), see the runtime-specific model and daemon setup.
 
 ## Set up by hand
 
