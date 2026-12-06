@@ -30,7 +30,7 @@ def test_local_server_verdict(backend, monkeypatch):
         assert path == "/v1/chat/completions"
         prompt = body["messages"][0]["content"]
     elif backend == "ollama":
-        assert path == "/api/generate" and body["raw"]
+        assert path == "/api/generate" and body["raw"] and body["shift"] is False
         prompt = body["prompt"]
     else:
         assert path == "/completion"

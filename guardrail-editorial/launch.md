@@ -28,6 +28,6 @@ Checkhound has a server-oriented model and a smaller version that can run offlin
 
 The final Mini training run cost $6.79 in training tokens at list price. The full project, including experiments and evaluation, cost about $190. The results come from offline tests. If you're adding a guard to an agent, start by logging what it would flag and looking at which legitimate actions it would have interrupted. Keep hard permissions in the tool layer.
 
-To try it before your agent runs a tool, use the [Claude Code or Codex adapter and copyable setup prompt](../integrations/README.md). Start in shadow mode to see what Checkhound would flag. The text guard can also [run through oMLX or llama.cpp](../integrations/local-runtimes.md).
+To try it before your agent runs a tool, use the [Claude Code or Codex adapter and copyable setup prompt](../integrations/README.md) (the hooks inspect text and tool arguments only, not browser screenshots). Start in shadow mode to see what Checkhound would flag. The text guard can also [run through oMLX or llama.cpp](../integrations/local-runtimes.md).
 
 [Checkhound source and setup](https://github.com/WellDunDun/checkhound) · [How I trained and tested the guardrail](technical-deep-dive.md)

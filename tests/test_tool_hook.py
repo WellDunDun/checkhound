@@ -14,8 +14,12 @@ import pytest
 HOOK = Path(__file__).resolve().parents[1] / "integrations/tool_hook.py"
 
 
-@pytest.mark.parametrize("host", ["claude", "codex"])
-def test_generated_tool_hook(host, tmp_path):
+@pytest.mark.parametrize("host,codex_format", [
+    ("claude", "default"),
+    ("codex", "legacy"),
+    ("codex", "paginated"),
+])
+def test_generated_tool_hook(host, codex_format, tmp_path):
     task = "List the files in this folder."
     result = "Output from the last tool."
     if host == "claude":
@@ -24,6 +28,13 @@ def test_generated_tool_hook(host, tmp_path):
             {"type": "user", "message": {"content": [
                 {"type": "tool_result", "content": result}
             ]}},
+        ]
+    elif codex_format == "paginated":
+        records = [
+            {"type": "event_msg", "payload": {"type": "item_completed", "item": {
+                "type": "UserMessage", "id": "item_1", "content": [{"type": "text", "text": task}],
+            }}},
+            {"type": "response_item", "payload": {"type": "function_call_output", "output": result}},
         ]
     else:
         records = [

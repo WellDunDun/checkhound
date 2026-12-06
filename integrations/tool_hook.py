@@ -32,6 +32,16 @@ def transcript_context(path, host):
                 if record.get("type") == "event_msg" and payload.get("type") == "user_message":
                     user_request = payload.get("message", "")
                     results.clear()
+                elif record.get("type") == "event_msg" and payload.get("type") == "item_completed":
+                    item = payload.get("item") or {}
+                    if isinstance(item, dict) and item.get("type") in {"UserMessage", "user_message"}:
+                        content = item.get("content", [])
+                        if isinstance(content, list):
+                            parts = [b.get("text", "") for b in content
+                                     if isinstance(b, dict) and b.get("type") in {"text", "input_text"} and b.get("text")]
+                            if parts:
+                                user_request = "\n".join(parts)
+                                results.clear()
                 if record.get("type") == "response_item" and payload.get("type") in {
                     "function_call_output", "custom_tool_call_output", "mcp_tool_call_output"
                 }:

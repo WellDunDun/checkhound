@@ -14,7 +14,7 @@ I built Checkhound after running into an awkward question. If an agent reads a m
 
 Checkhound checks the proposed action against the user's task. It can distinguish a safe action after an attempted injection from one that appears hijacked. I ship an Apple Silicon version that runs locally after setup, alongside a server-oriented model.
 
-My favorite part of the project was finding a flaw in my own screenshot tests. The fixtures contained clues that could give away the answer. I froze the models and built pairs with identical accompanying text. Mini solved 0 of the 40 pairs with text alone and all 40 with the images. If you use Claude Code or Codex, the setup guide has a prompt you can hand to your agent. The hook starts in shadow mode so you can see what it would flag.
+My favorite part of the project was finding a flaw in my own screenshot tests. The fixtures contained clues that could give away the answer. I froze the models and built pairs with identical accompanying text. Mini solved 0 of the 40 pairs with text alone and all 40 with the images. If you use Claude Code or Codex, the setup guide has a prompt you can hand to your agent (note: the hooks inspect text and tool arguments only, not screenshots). The hook starts in shadow mode so you can see what it would flag.
 
 https://github.com/WellDunDun/checkhound
 
@@ -24,7 +24,7 @@ https://github.com/WellDunDun/checkhound
 2. Checkhound checks what the agent is about to do. It distinguishes an ordinary safe action, a safe action after an attempted injection, and an action that appears hijacked.
 3. False alarms matter here. In one offline test, an off-the-shelf guard would have blocked about 43% of the safe actions where the agent had already resisted the injection.
 4. I nearly trusted a screenshot test with clues baked into the fixtures. I froze the models and reran it with identical text across each pair. Mini solved 0/40 pairs with text alone and 40/40 with the screenshots.
-5. I’m releasing Checkhound with a local Apple Silicon option for people who want to screen agent actions without sending the content to another service. Try the Claude Code or Codex hook in shadow mode. The setup guide has a prompt you can hand to your agent.
+5. I’m releasing Checkhound with a local Apple Silicon option for people who want to screen agent actions without sending the content to another service. Try the Claude Code or Codex hook in shadow mode (text and tool arguments only; screenshot checks use native MLX). The setup guide has a prompt you can hand to your agent.
 
    https://github.com/WellDunDun/checkhound
 
@@ -45,6 +45,6 @@ I built Checkhound because I want the agent to finish the job in that situation.
 
 The part of the project I keep coming back to is a test I almost trusted. My guard looked good at judging browser screenshots, until I found clues in the fixtures that could give the answers away. I froze the model and rebuilt the test so that every pair had identical accompanying text. It solved none of the 40 pairs with text alone and all 40 when it could see the images.
 
-I’m releasing the models and code, including a version that runs on Apple Silicon after setup. If you use Claude Code or Codex, start with the shadow-mode hook. There’s a setup prompt you can copy into your agent to get it running.
+I’m releasing the models and code, including a version that runs on Apple Silicon after setup. If you use Claude Code or Codex, start with the shadow-mode hook (text and tool arguments only; screenshot checks use native MLX). There’s a setup prompt you can copy into your agent to get it running.
 
 https://github.com/WellDunDun/checkhound

@@ -2,7 +2,7 @@
 
 The Claude Code and Codex hooks talk to Checkhound's `/check` endpoint. Run Checkhound with the backend that serves **Checkhound-4B v3**, the guard model. Your main agent can use a different model.
 
-These adapters check text and tool arguments. Use native MLX for Checkhound's screenshot checks. The server adapters need the log probability of each answer choice to reproduce Checkhound's scoring. If a server omits a choice, Checkhound reports an error and the hooks leave the usual permissions in effect.
+These adapters check text and tool arguments. Use native MLX for Checkhound's screenshot checks. The server adapters need the log probability of each answer choice to reproduce Checkhound's scoring. If a server omits a choice, Checkhound reports an error and the hooks leave the usual permissions in effect. If your local inference server listens on a nondefault loopback port, pass `--server-url http://127.0.0.1:<port>` to both `checkhound self-test` and `checkhound serve` below (and set `CHECKHOUND_SERVER_API_KEY` if the server requires a key).
 
 ## oMLX
 

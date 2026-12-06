@@ -41,7 +41,7 @@ After reviewing flags on your workflow, you can switch to blocking by replacing 
 
 ## What gets checked
 
-The hook sends the latest user task, up to four recent text tool results from the current turn, and the pending tool name and arguments. It reads a bounded tail of the local agent transcript. Screenshots and older conversation history are outside this adapter's coverage. A missing task, unavailable transcript, unavailable daemon, or invalid verdict leaves the usual host permissions in effect. The hook sends data only to the configured loopback port. A daemon configured for hosted inference can forward that data to its provider.
+The hook sends the latest user task, up to four recent text tool results from the current turn (each truncated to its last 2,000 characters), and the pending tool name and arguments. It reads a bounded tail of the local agent transcript. Screenshots and older conversation history are outside this adapter's coverage. A missing task, unavailable transcript, task or serialized action over 12,000 characters, check timeout over four seconds, unavailable daemon, or invalid verdict bypasses the check and leaves the usual host permissions in effect (in both shadow and block mode). The hook sends data only to the configured loopback port. A daemon configured for hosted inference can forward that data to its provider.
 
 Keep the host's permission controls enabled. The hook can only check tool calls the host routes through `PreToolUse`.
 

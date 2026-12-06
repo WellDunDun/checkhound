@@ -57,7 +57,7 @@ class LocalServerGuard:
         elif self.backend == "ollama":
             result = self._post("/api/generate", {
                 "model": self.model, "prompt": prompt, "raw": True, "think": False,
-                "stream": False, "logprobs": True, "top_logprobs": 20,
+                "shift": False, "stream": False, "logprobs": True, "top_logprobs": 20,
                 "options": {"num_predict": 1, "temperature": 0, "repeat_penalty": 1},
             })
             entries = result.get("logprobs", [])
