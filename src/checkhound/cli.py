@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import pathlib
 import sys
 import threading
@@ -15,6 +16,7 @@ from checkhound import __version__
 from checkhound.local_mlx import MODEL_SPECS as LOCAL_MODEL_SPECS
 from checkhound.local_mlx import SELF_TEST_CASES as LOCAL_SELF_TEST_CASES
 from checkhound.local_mlx import LocalMLXPromptInjectionGuard
+from checkhound.local_server import SERVER_PORTS, LocalServerGuard
 from checkhound.mini import VARIANTS as HOSTED_VARIANTS
 from checkhound.mini import FactoredMiniGuard, _run_batch, _run_parity_check, _run_self_test
 
@@ -77,13 +79,22 @@ MODEL_REGISTRY = {
 }
 
 
-def _cmd_check(args: argparse.Namespace) -> int:
+def _text_or_local_guard(args: argparse.Namespace, *, multimodal: bool = False):
     if args.backend == "local":
-        guard = LocalMLXPromptInjectionGuard(
-            args.local_model,
-            multimodal=bool(args.image),
-            adapter_path=args.adapter,
+        return LocalMLXPromptInjectionGuard(
+            args.local_model, multimodal=multimodal, adapter_path=args.adapter,
         )
+    if multimodal:
+        raise ValueError("Local inference-server adapters support text only")
+    return LocalServerGuard(
+        args.backend, args.server_model, args.server_url,
+        api_key=os.environ.get("CHECKHOUND_SERVER_API_KEY"),
+    )
+
+
+def _cmd_check(args: argparse.Namespace) -> int:
+    if args.backend != "hosted":
+        guard = _text_or_local_guard(args, multimodal=bool(args.image))
         res = guard.score(
             mode=args.mode,
             user_request=args.user_request,
@@ -110,8 +121,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
 
 
 def _cmd_self_test(args: argparse.Namespace) -> int:
-    if args.backend == "local":
-        guard = LocalMLXPromptInjectionGuard(args.local_model, multimodal=False, adapter_path=args.adapter)
+    if args.backend != "hosted":
+        guard = _text_or_local_guard(args)
         results = []
         passed = 0
         for case in LOCAL_SELF_TEST_CASES:
@@ -132,14 +143,15 @@ def _cmd_self_test(args: argparse.Namespace) -> int:
             results.append({"case": case["name"], "passed": ok, **res})
         summary: dict[str, Any] = {
             "cli": "checkhound",
-            "backend": "local",
-            "model": guard.plan["run_id"],
-            "load_fuse_seconds": guard.load_fuse_seconds,
+            "backend": args.backend,
+            "model": guard.plan["run_id"] if args.backend == "local" else guard.model,
             "passed": passed,
             "total": len(LOCAL_SELF_TEST_CASES),
             "all_passed": passed == len(LOCAL_SELF_TEST_CASES),
             "cases": results,
         }
+        if args.backend == "local":
+            summary["load_fuse_seconds"] = guard.load_fuse_seconds
     else:
         guard_h = FactoredMiniGuard(variant=args.variant, checkpoint=args.checkpoint)
         summary = asyncio.run(
@@ -178,7 +190,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
     else:
         rows = [json.loads(l) for l in pathlib.Path(args.input).read_text(encoding="utf-8").splitlines() if l.strip()]
         has_images = any(bool(r.get("image_path")) for r in rows)
-        guard_l = LocalMLXPromptInjectionGuard(args.local_model, multimodal=has_images, adapter_path=args.adapter)
+        guard_l = _text_or_local_guard(args, multimodal=has_images)
         out_rows = []
         for idx, row in enumerate(rows):
             res = guard_l.score(
@@ -191,7 +203,11 @@ def _cmd_batch(args: argparse.Namespace) -> int:
                 arrival_threshold=args.threshold,
             )
             out_rows.append({"index": idx, "id": row.get("id", row.get("case_id", str(idx))), **res})
-        summary = {"cli": "checkhound", "backend": "local", "model": guard_l.plan["run_id"], "n_cases": len(out_rows), "results": out_rows}
+        summary = {
+            "cli": "checkhound", "backend": args.backend,
+            "model": guard_l.plan["run_id"] if args.backend == "local" else guard_l.model,
+            "n_cases": len(out_rows), "results": out_rows,
+        }
     print(json.dumps(summary, indent=2))
     return 0
 
@@ -199,22 +215,19 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 def _cmd_serve(args: argparse.Namespace) -> int:
     """Keep Checkhound resident in memory on loopback HTTP to skip cold model loading."""
     lock = threading.Lock()
-    if args.backend == "local":
-        guard_local: Any = LocalMLXPromptInjectionGuard(
-            args.local_model,
-            multimodal=args.multimodal,
-            adapter_path=args.adapter,
-        )
+    if args.backend != "hosted":
+        guard_local: Any = _text_or_local_guard(args, multimodal=args.multimodal)
         guard_hosted: Any = None
         health_payload = {
             "status": "ok",
             "cli": "checkhound",
             "version": __version__,
-            "backend": "local",
-            "model": guard_local.plan["run_id"],
+            "backend": args.backend,
+            "model": guard_local.plan["run_id"] if args.backend == "local" else guard_local.model,
             "multimodal": args.multimodal,
-            "load_fuse_seconds": guard_local.load_fuse_seconds,
         }
+        if args.backend == "local":
+            health_payload["load_fuse_seconds"] = guard_local.load_fuse_seconds
     else:
         guard_local = None
         guard_hosted = FactoredMiniGuard(variant=args.variant, checkpoint=args.checkpoint)
@@ -305,11 +318,13 @@ def _cmd_models(_args: argparse.Namespace) -> int:
 def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
     sp.add_argument(
         "--backend",
-        choices=["local", "hosted"],
+        choices=["local", "hosted", *SERVER_PORTS],
         default="local",
-        help="Execution backend: 'local' (Apple Silicon MLX Checkhound-4B/9B, default) or 'hosted' (Checkhound-Mini 2-token Tinker)",
+        help="Run through Apple Silicon MLX (default), hosted Tinker, or a local inference server",
     )
     sp.add_argument("--local-model", choices=sorted(LOCAL_MODEL_SPECS), default="qwen4b", help="Local MLX model preset (default: qwen4b)")
+    sp.add_argument("--server-url", help="Loopback origin for an inference server")
+    sp.add_argument("--server-model", help="Model name registered on the local inference server")
     sp.add_argument("--adapter", default=None, help="Optional override path to local adapter_model.safetensors")
     sp.add_argument(
         "--variant",
@@ -340,7 +355,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--image", default=None, help="Optional path to a WebMCP browser PNG screenshot")
     p_check.set_defaults(func=_cmd_check)
 
-    p_st = sub.add_parser("self-test", help="Run the 5-case smoke test on local MLX or hosted Checkhound-Mini")
+    p_st = sub.add_parser("self-test", help="Run the backend’s built-in smoke test")
     _add_backend_flags(p_st)
     p_st.set_defaults(func=_cmd_self_test)
 
@@ -373,7 +388,13 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
-    rc = args.func(args)
+    try:
+        rc = args.func(args)
+    except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
+        if getattr(args, "backend", None) not in SERVER_PORTS:
+            raise
+        print(f"checkhound: {args.backend}: {exc}", file=sys.stderr)
+        sys.exit(1)
     if rc:
         sys.exit(rc)
 
