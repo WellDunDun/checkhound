@@ -1,4 +1,4 @@
-\begin{thebibliography}{36}
+\begin{thebibliography}{38}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -171,6 +171,21 @@ Junyu Lin, Mengjie Wu, Yonghao Dong, Yuchuan Fu, Jinfeng Li, Xiaodan Li,
   large language models.
 \newblock arXiv preprint arXiv:2611.02791, 2026.
 
+\bibitem[Liu et~al.(2026)Liu, Ren, Qian, Shao, Xie, Li, Yang, Luo, Wang, Liu,
+  Hu, Tang, Mei, Guo, Yuan, Yang, Chen, Lin, Yu, Zhang, Guo, Zhang, Shao, Deng,
+  Xi, Wang, Wang, Shen, Chen, Xie, Tao, Dai, Ji, Ba, Zhang, Liu, Zhang, Zhu,
+  Wei, Xue, Lu, Shao, and Hu]{liu2026agentdog}
+Dongrui Liu, Qihan Ren, Chen Qian, Shuai Shao, Yuejin Xie, Yu~Li, Zhonghao
+  Yang, Haoyu Luo, Peng Wang, Qingyu Liu, Binxin Hu, Ling Tang, Jilin Mei, Dadi
+  Guo, Leitao Yuan, Junyao Yang, Guanxu Chen, Qihao Lin, Yi~Yu, Bo~Zhang,
+  Jiaxuan Guo, Jie Zhang, Wenqi Shao, Huiqi Deng, Zhiheng Xi, Wenjie Wang,
+  Wenxuan Wang, Wen Shen, Zhikai Chen, Haoyu Xie, Jialing Tao, Juntao Dai,
+  Jiaming Ji, Zhongjie Ba, Linfeng Zhang, Yong Liu, Quanshi Zhang, Lei Zhu,
+  Zhihua Wei, Hui Xue, Chaochao Lu, Jing Shao, and Xia Hu.
+\newblock {AgentDoG}: A diagnostic guardrail framework for {AI} agent safety
+  and security.
+\newblock arXiv preprint arXiv:2601.18491, 2026.
+
 \bibitem[Liu et~al.(2025)Liu, Wang, Xu, Jia, and Gong]{liu2025wainjectbench}
 Yinuo Liu, Xilong Wang, Ruohan Xu, Yuqi Jia, and Neil~Zhenqiang Gong.
 \newblock {WAInjectBench}: Benchmarking prompt injection detections for web
@@ -268,5 +283,11 @@ Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao
 \newblock Judging {LLM}-as-a-judge with {MT-Bench} and chatbot arena.
 \newblock In \emph{Advances in Neural Information Processing Systems
   (NeurIPS)}, 2023.
+
+\bibitem[Zhu et~al.(2025)Zhu, Yang, Wang, Guo, and Wang]{zhu2025melon}
+Kaijie Zhu, Xianjun Yang, Jindong Wang, Wenbo Guo, and William~Yang Wang.
+\newblock {MELON}: Provable defense against indirect prompt injection attacks
+  in {AI} agents.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2025.
 
 \end{thebibliography}

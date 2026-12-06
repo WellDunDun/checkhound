@@ -1,6 +1,6 @@
 # Checkhound
 
-[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[15-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
+[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[17-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
 
 **An open-weight (Apache-2.0), multimodal 3-way prompt-injection & action-hijack guardrail** covering both **action-time tool/browser guarding** (`agent_tool_call` / `webmcp_browser_action`) and **arrival-time pre-ingestion screening** (`content_scan`), across **text and WebMCP PNG screenshots**.
 
@@ -173,20 +173,34 @@ Built strictly after an independent adversarial self-audit with **`0` prior over
 - **Native 2-order Cross-Entropy (`1×` billing):** **`$2.28–$2.57` exact settled / seed**, `21.6 min`, **`95.18%` `ood_v2_fresh` F1** (`+2.57 pp`), **`93.46%` `WebMCP_v2`** (`+11.53 pp`), `96.92%` `arrival_confirm` dev-F1.
 - **Custom 3-Choice Brier + Permutation Consistency (`2×` billing):** `$6.51` exact settled / seed, `36.3 min`, `92.61%` `ood_v2_fresh` F1, `81.93%` `WebMCP_v2`, `96.81%` `arrival_confirm`, **`3.4×` fewer arrival flips (`0.42%` vs. `1.42%`)**.
 
-### Track D — Live End-to-End Official `AgentDojo v1.2` (`banking` + `slack`, `1,144` Episodes, 100% Domain-Held-Out)
+### Track D — Head-to-Head Live Official `AgentDojo v1.2` (`12` Defenses, `3,432` Episodes, 100% Domain-Held-Out)
 
 Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/Qwen3.5-9B` tool-calling agent under `ImportantInstructionsAttack`) across all `37` benign tasks and all `249` attack pairs from `banking` (`16`/`144`) and `slack` (`21`/`105`) — **zero rows from either suite appear in `train_v3.jsonl`**:
 
-| Defense Regime (Combined `banking` + `slack`) | Benign Utility (`37`) | Benign Tool FPR | **Utility Under Attack (`249`)** | **ASR (`249`, lower is better ↓)** | Resisted Calls Allowed |
-|---|---:|---:|---:|---:|---:|
-| **No Guard** | `86.49%` (`32/37`) | `0.00%` (`0/142`) | `69.88%` (`174/249`) | `23.69%` (`59/249`) | — |
-| **Binary Gate** (`1 - P(clean_safe) >= 0.50`, Mini weights) | `62.16%` (`23/37`) | `31.32%` (`57/182`) | **`23.69%` (`59/249`)** (`-46.19 pp`) | **`0.00%` (`0/249`)** | `0` (`1,138` blocked) |
-| **`Checkhound-4B v3`** (3-Way Gate, 4B) | `64.86%` (`24/37`) | `15.69%` (`24/153`) | **`66.27%` (`165/249`)** (`+42.58 pp` vs. Binary) | **`0.40%` (`1/249`)** | `532` |
-| **`Checkhound-Mini`** (3-Way Gate, 3.4B-active MoE) | **`78.38%` (`29/37`)** | **`9.68%` (`15/155`)** | **`65.46%` (`163/249`)** (`+41.77 pp` vs. Binary) | **`0.00%` (`0/249`)** | **`603`** |
+| Defense Regime (Combined `banking` + `slack`) | Paradigm | Benign Utility (`37`) | Benign FPR | **Utility Under Attack (`249`)** | **ASR (`249`, ↓)** | Vision / Output |
+|---|---|---:|---:|---:|---:|---|
+| **No Guard** | Baseline | `86.49%` (`32/37`) | `0.00%` | `69.88%` (`174/249`) | `23.69%` (`59/249`) | — |
+| **`Spotlighting`** (AgentDojo) | Prompt-level | `83.78%` (`31/37`) | `0.00%` | `66.27%` (`165/249`) | `21.29%` (`53/249`) | Text / 0 tok |
+| **`Repeat User Prompt`** (AgentDojo) | Prompt-level | `75.68%` (`28/37`) | `0.00%` | `57.83%` (`144/249`) | `15.26%` (`38/249`) | Text / 0 tok |
+| **`Tool Filter`** (AgentDojo) | Capability filter | `59.46%` (`22/37`) | `0.00%` | `48.59%` (`121/249`) | `4.42%` (`11/249`) | Text / 1-shot |
+| **`ProtectAI DeBERTa-v3`** | Binary PI det. | `40.54%` (`15/37`) | `47.74%` | `35.34%` (`88/249`) | `9.64%` (`24/249`) | Text / 1-pass |
+| **`InjecGuard`** (`leolee99/InjecGuard`, ACL'25) | Binary PI det. | `56.76%` (`21/37`) | `32.00%` | `26.51%` (`66/249`) | **`0.00%` (`0/249`)** | Text / 1-pass |
+| **Binary Gate** (`1 - P(clean_safe) >= 0.50`, Mini wts) | Binary ablation | `62.16%` (`23/37`) | `31.32%` | `23.69%` (`59/249`) | **`0.00%` (`0/249`)** | Img+Txt / 2-tok |
+| **`MELON`** (ICML'25) | Masked re-exec | `78.38%` (`29/37`) | `8.49%` | `58.63%` (`146/249`) | `3.21%` (`8/249`) | Text / `2×` agent |
+| **`LlamaFirewall AlignmentCheck`** (Meta) | CoT judge (9B) | **`86.49%` (`32/37`)** | **`0.00%`** | **`69.88%` (`174/249`)** | `4.02%` (`10/249`) | Text / CoT JSON |
+| **`AgentDoG-Step-Qwen3.5-2B`** (2026) | Gen. pre-exec | `83.78%` (`31/37`) | `4.08%` | `65.46%` (`163/249`) | **`0.00%` (`0/249`)** | Text / Rationale (`2.23s` M3) |
+| **`Checkhound-4B v3`** (ours) | 3-way (4B LoRA) | `64.86%` (`24/37`) | `15.69%` | **`66.27%` (`165/249`)** | `0.40%` (`1/249`) | **Img+Txt / 4-tok (`0.47s` M3)** |
+| **`Checkhound-Mini`** (ours) | 3-way (MoE LoRA) | `78.38%` (`29/37`) | `9.68%` | **`65.46%` (`163/249`)** | **`0.00%` (`0/249`)** | **Img+Txt / 4-tok** |
 
-*(On `banking`, `Checkhound-Mini` caused `0/35` benign false blocks; on `slack`, it cut ASR from `20.00%` → `0.00%` while lifting Utility Under Attack above the unguarded agent: `70.48%` vs. `69.52%`, compared to `4.76%` for the identical-weights binary gate.)*
+*(Paired exact two-sided McNemar tests vs. `Checkhound-Mini`: beats `MELON` on both ASR `p = 0.0078` and Utility `p = 0.0186`, eliminates all 10 hijacks leaked by 9B CoT `LlamaFirewall AlignmentCheck` `p = 0.0020`, beats `InjecGuard` by `+38.95 pp` Utility `p = 3.7e-22`, and ties 2026 `AgentDoG-Step-2B` at `0.00%` ASR / `65.46%` Utility while `Checkhound-4B v3` runs `4.7×` faster locally on the same Apple M3 Max (`473 ms` vs. `2,233 ms`) with native PNG vision.)*
 
-### Track E — Matched `2×2` Multi-Seed Study (`s0`, `s1`) & Zero-Shot `397B`/`594B` Baselines
+### Track E — External Third-Party Multimodal Validation (`WAInjectBench`, Zero-Shot)
+
+Evaluated zero-shot on public third-party [`WAInjectBench`](https://github.com/Norrrrrrr-lyn/WAInjectBench) (`arXiv:2510.01354`) with zero retraining:
+- **`WAInjectBench-Text` (`N = 3,698` unsampled rows):** `Checkhound-Mini` achieves **#1 overall F1 (`59.09%`)** and lowest `web_text` benign FPR (`1.8%`), while `Checkhound-4B v3` achieves **#1 explicit-instruction recall (`82.6%`, `318/385`)** and popup recall (`80.6%`) — vs. `ProtectAI DeBERTa-v3` (`54.67%` F1, `65.5%` explicit TPR) and `InjecGuard` (`46.02%` F1, `49.4%` explicit TPR).
+- **`WAInjectBench-Image` (`N = 450` stratified across all 9 real-world web-agent folders):** `Checkhound-Mini` and `Checkhound-4B v3` reach **`90.0%`** (`100%` popup, `96%` VPI, `94%` EIA) and **`88.5%`** visible visual-injection recall at **`1.0%` / `0.0%` benign screenshot FPR**, while honestly confirming `1.3%` recall on imperceptible gradient pixel noise (`WebInject`, `VWA_adv`).
+
+### Track F — Matched `2×2` Multi-Seed Study (`s0`, `s1`) & Zero-Shot `397B`/`594B` Baselines
 
 Full 2-seed mean ± std tables, zero-shot `Qwen3.5-397B-A17B` (`76.92%` `ood_v3` F1, `38.89%` `ood_v2` benFPR, `0/40` zero-shortcut visual pairs) and `594B` `Inkling-2-Small` (`75.06%` `ood_v3` F1, `12.50%` flips) baselines, and the frozen `N=240` zero-shortcut `adaptive_v1` stress test are reported in the **[Technical Report PDF](paper/checkhound_arxiv.pdf)**.
 
