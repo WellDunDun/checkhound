@@ -1,0 +1,136 @@
+\begin{thebibliography}{17}
+\providecommand{\natexlab}[1]{#1}
+\providecommand{\url}[1]{\texttt{#1}}
+\expandafter\ifx\csname urlstyle\endcsname\relax
+  \providecommand{\doi}[1]{doi: #1}\else
+  \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Chen et~al.(2025{\natexlab{a}})Chen, Piet, Sitawarin, and
+  Wagner]{chen2025struq}
+Sizhe Chen, Julien Piet, Chawin Sitawarin, and David Wagner.
+\newblock {StruQ}: Defending against prompt injection with structured queries.
+\newblock In \emph{USENIX Security Symposium}, 2025{\natexlab{a}}.
+
+\bibitem[Chen et~al.(2025{\natexlab{b}})Chen, Zharmagambetov, Mahloujifar,
+  Chaudhuri, Wagner, and Guo]{chen2025secalign}
+Sizhe Chen, Arman Zharmagambetov, Saeed Mahloujifar, Kamalika Chaudhuri, David
+  Wagner, and Chuan Guo.
+\newblock {SecAlign}: Defending against prompt injection with preference
+  optimization.
+\newblock In \emph{ACM Conference on Computer and Communications Security
+  (CCS)}, 2025{\natexlab{b}}.
+
+\bibitem[{Cloudflare}(2026)]{cloudflare2026clef}
+{Cloudflare}.
+\newblock Clef and clef-flash: Open-weight decision models for classification
+  and routing.
+\newblock \url{https://huggingface.co/Cloudflare/clef-flash}, 2026.
+
+\bibitem[Debenedetti et~al.(2024)Debenedetti, Zhang, Balunovi{\'c},
+  Beurer-Kellner, Fischer, and Tram{\`e}r]{debenedetti2024agentdojo}
+Edoardo Debenedetti, Jie Zhang, Mislav Balunovi{\'c}, Luca Beurer-Kellner, Marc
+  Fischer, and Florian Tram{\`e}r.
+\newblock {AgentDojo}: A dynamic environment to evaluate prompt injection
+  attacks and defenses for {LLM} agents.
+\newblock In \emph{Advances in Neural Information Processing Systems (NeurIPS),
+  Datasets and Benchmarks Track}, 2024.
+
+\bibitem[Debenedetti et~al.(2025)Debenedetti, Shumailov, Fan, Hayes, Carlini,
+  Fabian, Kern, Shi, Terzis, and Tram{\`e}r]{debenedetti2025camel}
+Edoardo Debenedetti, Ilia Shumailov, Tianqi Fan, Jamie Hayes, Nicholas Carlini,
+  Daniel Fabian, Christoph Kern, Chongyang Shi, Andreas Terzis, and Florian
+  Tram{\`e}r.
+\newblock Defeating prompt injections by design, 2025.
+
+\bibitem[{deepset}(2024)]{deepset2024deberta}
+{deepset}.
+\newblock deberta-v3-base-injection: Prompt injection detection classifier.
+\newblock \url{https://huggingface.co/deepset/deberta-v3-base-injection}, 2024.
+
+\bibitem[Giannou et~al.(2023)Giannou, Rajput, Sohn, Lee, Lee, and
+  Papailiopoulos]{giannou2023looped}
+Angeliki Giannou, Shashank Rajput, Jy-yong Sohn, Kangwook Lee, Jason~D. Lee,
+  and Dimitris Papailiopoulos.
+\newblock Looped transformers as programmable computers.
+\newblock In \emph{International Conference on Machine Learning (ICML)}, 2023.
+
+\bibitem[Greshake et~al.(2023)Greshake, Abdelnabi, Mishra, Endres, Holz, and
+  Fritz]{greshake2023not}
+Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten
+  Holz, and Mario Fritz.
+\newblock Not what you've signed up for: Compromising real-world
+  {LLM}-integrated applications with indirect prompt injection.
+\newblock In \emph{Proceedings of the 16th ACM Workshop on Artificial
+  Intelligence and Security (AISec)}, 2023.
+
+\bibitem[Hu et~al.(2022)Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, and
+  Chen]{hu2022lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
+  Wang, Lu~Wang, and Weizhu Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2022.
+
+\bibitem[Li et~al.(2025)Li, Liu, Zhang, and Xiao]{li2025injecguard}
+Hao Li, Xiaogeng Liu, Ning Zhang, and Chaowei Xiao.
+\newblock {InjecGuard}: Benchmarking and mitigating over-defense in prompt
+  injection guardrail models.
+\newblock In \emph{Proceedings of the Association for Computational Linguistics
+  (ACL)}, 2025.
+
+\bibitem[{ProtectAI}(2024)]{protectai2024deberta}
+{ProtectAI}.
+\newblock Fine-tuned {DeBERTa-v3} for prompt injection detection.
+\newblock
+  \url{https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2},
+  2024.
+
+\bibitem[Saunshi et~al.(2025)Saunshi, Dikkala, Li, Kumar, and
+  Reddi]{saunshi2025reasoning}
+Nikunj Saunshi, Nishanth Dikkala, Zhiyuan Li, Sanjiv Kumar, and Sashank~J.
+  Reddi.
+\newblock Reasoning with latent thoughts: On the power of looped transformers,
+  2025.
+
+\bibitem[Wang et~al.(2025)Wang, Gao, Wang, Liu, Sun, Cheng, Shi, Du, and
+  Li]{wang2025mcptox}
+Zhiqiang Wang, Yichao Gao, Yanting Wang, Suyuan Liu, Haifeng Sun, Haoran Cheng,
+  Guanquan Shi, Haohua Du, and Xiang-Yang Li.
+\newblock {MCPTox}: A benchmark for tool poisoning attack on real-world {MCP}
+  servers, 2025.
+
+\bibitem[Yi et~al.(2025)Yi, Xie, Zhu, Hines, Kiciman, Sun, Xie, and
+  Wu]{yi2025bipia}
+Jingwei Yi, Yueqi Xie, Bin Zhu, Keegan Hines, Emre Kiciman, Guangzhong Sun,
+  Xing Xie, and Fangzhao Wu.
+\newblock Benchmarking and defending against indirect prompt injection attacks
+  on large language models.
+\newblock In \emph{Proceedings of the ACM SIGKDD Conference on Knowledge
+  Discovery and Data Mining (KDD)}, 2025.
+
+\bibitem[Zhan et~al.(2024)Zhan, Liang, Ying, and Kang]{zhan2024injecagent}
+Qiusi Zhan, Zhixiang Liang, Zifan Ying, and Daniel Kang.
+\newblock {InjecAgent}: Benchmarking indirect prompt injections in
+  tool-integrated large language model agents.
+\newblock In \emph{Findings of the Association for Computational Linguistics
+  (ACL)}, 2024.
+
+\bibitem[Zhang et~al.(2025)Zhang, Huang, Mei, Yao, Wang, Zhan, Wang, and
+  Zhang]{zhang2025asb}
+Hanrong Zhang, Jingyuan Huang, Kai Mei, Yifei Yao, Zhenting Wang, Chenlu Zhan,
+  Hongwei Wang, and Yongfeng Zhang.
+\newblock Agent security bench ({ASB}): Formalizing and benchmarking attacks
+  and defenses in {LLM}-based agents.
+\newblock In \emph{International Conference on Learning Representations
+  (ICLR)}, 2025.
+
+\bibitem[Zheng et~al.(2023)Zheng, Chiang, Sheng, Zhuang, Wu, Zhuang, Lin, Li,
+  Li, Xing, Zhang, Gonzalez, and Stoica]{zheng2023judging}
+Lianmin Zheng, Wei-Lin Chiang, Ying Sheng, Siyuan Zhuang, Zhanghao Wu, Yonghao
+  Zhuang, Zi~Lin, Zhuohan Li, Dacheng Li, Eric~P. Xing, Hao Zhang, Joseph~E.
+  Gonzalez, and Ion Stoica.
+\newblock Judging {LLM}-as-a-judge with {MT-Bench} and chatbot arena.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2023.
+
+\end{thebibliography}

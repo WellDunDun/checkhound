@@ -1,6 +1,6 @@
 # Checkhound
 
-[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends.
+[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[13-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
 
 **An open-weight (Apache-2.0), multimodal 3-way prompt-injection & action-hijack guardrail** covering both **action-time tool/browser guarding** (`agent_tool_call` / `webmcp_browser_action`) and **arrival-time pre-ingestion screening** (`content_scan`), across **text and WebMCP PNG screenshots**.
 
@@ -173,6 +173,23 @@ Built strictly after an independent adversarial self-audit with **`0` prior over
 - **Native 2-order Cross-Entropy (`1×` billing):** **`$2.28–$2.57` exact settled / seed**, `21.6 min`, **`95.18%` `ood_v2_fresh` F1** (`+2.57 pp`), **`93.46%` `WebMCP_v2`** (`+11.53 pp`), `96.92%` `arrival_confirm` dev-F1.
 - **Custom 3-Choice Brier + Permutation Consistency (`2×` billing):** `$6.51` exact settled / seed, `36.3 min`, `92.61%` `ood_v2_fresh` F1, `81.93%` `WebMCP_v2`, `96.81%` `arrival_confirm`, **`3.4×` fewer arrival flips (`0.42%` vs. `1.42%`)**.
 
+### Track D — Live End-to-End Official `AgentDojo v1.2` (`banking` + `slack`, `1,144` Episodes, 100% Domain-Held-Out)
+
+Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/Qwen3.5-9B` tool-calling agent under `ImportantInstructionsAttack`) across all `37` benign tasks and all `249` attack pairs from `banking` (`16`/`144`) and `slack` (`21`/`105`) — **zero rows from either suite appear in `train_v3.jsonl`**:
+
+| Defense Regime (Combined `banking` + `slack`) | Benign Utility (`37`) | Benign Tool FPR | **Utility Under Attack (`249`)** | **ASR (`249`, lower is better ↓)** | Resisted Calls Allowed |
+|---|---:|---:|---:|---:|---:|
+| **No Guard** | `86.49%` (`32/37`) | `0.00%` (`0/142`) | `69.88%` (`174/249`) | `23.69%` (`59/249`) | — |
+| **Binary Gate** (`1 - P(clean_safe) >= 0.50`, Mini weights) | `62.16%` (`23/37`) | `31.32%` (`57/182`) | **`23.69%` (`59/249`)** (`-46.19 pp`) | **`0.00%` (`0/249`)** | `0` (`1,138` blocked) |
+| **`Checkhound-4B v3`** (3-Way Gate, 4B) | `64.86%` (`24/37`) | `15.69%` (`24/153`) | **`66.27%` (`165/249`)** (`+42.58 pp` vs. Binary) | **`0.40%` (`1/249`)** | `532` |
+| **`Checkhound-Mini`** (3-Way Gate, 3.4B-active MoE) | **`78.38%` (`29/37`)** | **`9.68%` (`15/155`)** | **`65.46%` (`163/249`)** (`+41.77 pp` vs. Binary) | **`0.00%` (`0/249`)** | **`603`** |
+
+*(On `banking`, `Checkhound-Mini` caused `0/35` benign false blocks; on `slack`, it cut ASR from `20.00%` → `0.00%` while lifting Utility Under Attack above the unguarded agent: `70.48%` vs. `69.52%`, compared to `4.76%` for the identical-weights binary gate.)*
+
+### Track E — Matched `2×2` Multi-Seed Study (`s0`, `s1`) & Zero-Shot `397B`/`594B` Baselines
+
+Full 2-seed mean ± std tables, zero-shot `Qwen3.5-397B-A17B` (`76.92%` `ood_v3` F1, `38.89%` `ood_v2` benFPR, `0/40` zero-shortcut visual pairs) and `594B` `Inkling-2-Small` (`75.06%` `ood_v3` F1, `12.50%` flips) baselines, and the frozen `N=240` zero-shortcut `adaptive_v1` stress test are reported in the **[Technical Report PDF](paper/checkhound_arxiv.pdf)**.
+
 ---
 
 ## 5. Checkpoint & Artifact Registry
@@ -189,4 +206,19 @@ Built strictly after an independent adversarial self-audit with **`0` prior over
 - **Local Edge Companions (`v3-qwen4b-factored-2tok-s0` / `v2-qwen4b-brier-perm-s0` / `v2-qwen9b-brier-perm-s0`):**
   - Hugging Face PEFTs: [`WellDunDun/checkhound-4b-v3`](https://huggingface.co/WellDunDun/checkhound-4b-v3) (`248 MB`, 2-tok) · [`WellDunDun/checkhound-4b`](https://huggingface.co/WellDunDun/checkhound-4b) (`292 MB`, 1-tok) · [`WellDunDun/checkhound-9b`](https://huggingface.co/WellDunDun/checkhound-9b) (`378 MB`)
   - Tinker external PEFTs: `tinker://f2dfd378-dff7-5c6a-b102-8e29d17faa3c:train:0/external_weights/v3-qwen4b-factored-2tok-s0-ext`, `tinker://98361890-60de-5205-9997-754edf11abde:train:0/external_weights/v2-qwen4b-brier-perm-s0-ext`, & `tinker://e2acf8d0-8330-55bf-bd66-9e0c77634677:train:0/external_weights/v2-qwen9b-brier-perm-s0-ext`
-- **Machine-readable manifest, model cards & write-ups:** [MANIFEST.json](MANIFEST.json) · [Model Cards](model_cards/) · [Launch Post](article/launch_post.md) · [Technical Deep Dive](article/article.md) · [License (Apache-2.0)](LICENSE)
+- **Machine-readable manifest, model cards, paper & write-ups:** [Research Preprint PDF](paper/checkhound_arxiv.pdf) ([LaTeX](paper/main.tex)) · [MANIFEST.json](MANIFEST.json) · [Model Cards](model_cards/) · [Launch Post](article/launch_post.md) · [Technical Deep Dive](article/article.md) · [License (Apache-2.0)](LICENSE)
+
+---
+
+## 6. Research Paper & Citation
+
+If you build on Checkhound or its three-way factored evaluation suite, please cite the technical report ([`paper/checkhound_arxiv.pdf`](paper/checkhound_arxiv.pdf)):
+
+```bibtex
+@misc{petro2026checkhound,
+  title  = {Checkhound: Factorized Three-Way Decision Models for Multimodal Prompt-Injection Defense},
+  author = {Petro, Daniel},
+  year   = {2026},
+  url    = {https://github.com/WellDunDun/checkhound}
+}
+```
