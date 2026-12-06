@@ -1,9 +1,22 @@
-\begin{thebibliography}{17}
+\begin{thebibliography}{36}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
   \providecommand{\doi}[1]{doi: #1}\else
   \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Azizi et~al.(2026)Azizi, Potraghloo, and Pedram]{azizi2026option}
+Seyedarmin Azizi, Erfan~Baghaei Potraghloo, and Massoud Pedram.
+\newblock One word opens the gate: The option-channel attack on typed decision
+  models as agent guardrails.
+\newblock arXiv preprint arXiv:2610.12292, 2026.
+
+\bibitem[Cao et~al.(2025)Cao, Lim, Liu, Sui, Li, Deng, Lu, Oo, Yan, and
+  Hooi]{cao2025vpibench}
+Tri Cao, Bennett Lim, Yue Liu, Yuan Sui, Yuexin Li, Shumin Deng, Lin Lu, Nay
+  Oo, Shuicheng Yan, and Bryan Hooi.
+\newblock {VPI-Bench}: Visual prompt injection attacks for computer-use agents.
+\newblock arXiv preprint arXiv:2506.02456, 2025.
 
 \bibitem[Chen et~al.(2025{\natexlab{a}})Chen, Piet, Sitawarin, and
   Wagner]{chen2025struq}
@@ -19,6 +32,25 @@ Sizhe Chen, Arman Zharmagambetov, Saeed Mahloujifar, Kamalika Chaudhuri, David
   optimization.
 \newblock In \emph{ACM Conference on Computer and Communications Security
   (CCS)}, 2025{\natexlab{b}}.
+
+\bibitem[Chennabasappa et~al.(2025)Chennabasappa, Nikolaidis, Song, Molnar,
+  Ding, Wan, Whitman, Deason, Doucette, Montilla, Gampa, de~Paola, Gabi,
+  Crnkovich, Testud, He, Chaturvedi, Zhou, and
+  Saxe]{chennabasappa2025llamafirewall}
+Sahana Chennabasappa, Cyrus Nikolaidis, Daniel Song, David Molnar, Stephanie
+  Ding, Shengye Wan, Spencer Whitman, Lauren Deason, Nicholas Doucette, Abraham
+  Montilla, Alekhya Gampa, Beto de~Paola, Dominik Gabi, James Crnkovich,
+  Jean-Christophe Testud, Kat He, Rashnil Chaturvedi, Wu~Zhou, and Joshua Saxe.
+\newblock {LlamaFirewall}: An open source guardrail system for building secure
+  {AI} agents.
+\newblock arXiv preprint arXiv:2505.03574, 2025.
+
+\bibitem[Chow et~al.(2026)Chow, Zhu, Venuto, Alharbi, Alomair, Popa, Wagner,
+  and Piet]{chow2026baya}
+Annabella Chow, Jinhao Zhu, Sylvie Venuto, Abdulaziz Alharbi, Basel Alomair,
+  Raluca Popa, David Wagner, and Julien Piet.
+\newblock Securing web agents with the compile-then-execute paradigm.
+\newblock arXiv preprint arXiv:2611.06039, 2026.
 
 \bibitem[{Cloudflare}(2026)]{cloudflare2026clef}
 {Cloudflare}.
@@ -40,12 +72,27 @@ Edoardo Debenedetti, Jie Zhang, Mislav Balunovi{\'c}, Luca Beurer-Kellner, Marc
 Edoardo Debenedetti, Ilia Shumailov, Tianqi Fan, Jamie Hayes, Nicholas Carlini,
   Daniel Fabian, Christoph Kern, Chongyang Shi, Andreas Terzis, and Florian
   Tram{\`e}r.
-\newblock Defeating prompt injections by design, 2025.
+\newblock Defeating prompt injections by design.
+\newblock arXiv preprint arXiv:2503.18813, 2025.
 
 \bibitem[{deepset}(2024)]{deepset2024deberta}
 {deepset}.
 \newblock deberta-v3-base-injection: Prompt injection detection classifier.
 \newblock \url{https://huggingface.co/deepset/deberta-v3-base-injection}, 2024.
+
+\bibitem[Evtimov et~al.(2025)Evtimov, Zharmagambetov, Grattafiori, Guo, and
+  Chaudhuri]{evtimov2025wasp}
+Ivan Evtimov, Arman Zharmagambetov, Aaron Grattafiori, Chuan Guo, and Kamalika
+  Chaudhuri.
+\newblock {WASP}: Benchmarking web agent security against prompt injection
+  attacks.
+\newblock arXiv preprint arXiv:2504.18575, 2025.
+
+\bibitem[Fomin(2026)]{fomin2026benchmarks}
+Max Fomin.
+\newblock When benchmarks lie: Evaluating malicious prompt classifiers under
+  true distribution shift.
+\newblock arXiv preprint arXiv:2602.14161, 2026.
 
 \bibitem[Giannou et~al.(2023)Giannou, Rajput, Sohn, Lee, Lee, and
   Papailiopoulos]{giannou2023looped}
@@ -63,6 +110,18 @@ Kai Greshake, Sahar Abdelnabi, Shailesh Mishra, Christoph Endres, Thorsten
 \newblock In \emph{Proceedings of the 16th ACM Workshop on Artificial
   Intelligence and Security (AISec)}, 2023.
 
+\bibitem[Hofer et~al.(2026)Hofer, Debenedetti, and
+  Tram{\`e}r]{hofer2026automated}
+David Hofer, Edoardo Debenedetti, and Florian Tram{\`e}r.
+\newblock Assessing automated prompt injection attacks in agentic environments.
+\newblock arXiv preprint arXiv:2606.10525, 2026.
+
+\bibitem[Hong et~al.(2026)Hong, Ma, Cai, and Ma]{hong2026erase}
+Shuo Hong, Jiaxin Ma, Xidi Cai, and Qianli Ma.
+\newblock Erase the injected region: Multimodal prompt-injection defense with
+  on-policy self-distillation.
+\newblock arXiv preprint arXiv:2610.41307, 2026.
+
 \bibitem[Hu et~al.(2022)Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, and
   Chen]{hu2022lora}
 Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
@@ -71,12 +130,60 @@ Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
 \newblock In \emph{International Conference on Learning Representations
   (ICLR)}, 2022.
 
+\bibitem[Huang et~al.(2026)Huang, Huang, Tran, and Fard]{huang2026mcp}
+Charoes Huang, Xin Huang, Ngoc~Phu Tran, and Amin~Milani Fard.
+\newblock Model context protocol threat modeling and analyzing vulnerabilities
+  to prompt injection with tool poisoning.
+\newblock arXiv preprint arXiv:2603.22489, 2026.
+
+\bibitem[Kim et~al.(2026)Kim, Parmar, Wallis, Miculicich, Jung, Dvijotham, Le,
+  and Pfister]{kim2026causalarmor}
+Minbeom Kim, Mihir Parmar, Phillip Wallis, Lesly Miculicich, Kyomin Jung,
+  Krishnamurthy~Dj Dvijotham, Long~T. Le, and Tomas Pfister.
+\newblock {CausalArmor}: Efficient indirect prompt injection guardrails via
+  causal attribution.
+\newblock arXiv preprint arXiv:2602.07918, 2026.
+
+\bibitem[Lee et~al.(2026)Lee, Biloki, Hu, and May]{lee2026sparse}
+Ryan Lee, Jacob Biloki, Edward~J. Hu, and Jonathan May.
+\newblock Sparse layers are critical to scaling looped language models.
+\newblock arXiv preprint arXiv:2605.09165, 2026.
+
+\bibitem[Lee and Choi(2026)]{lee2026beyond}
+Suyoung Lee and Myungsub Choi.
+\newblock Beyond the verdict: Evidence-aligned evaluation of visual
+  prompt-injection guardrails.
+\newblock arXiv preprint arXiv:2609.05535, 2026.
+
 \bibitem[Li et~al.(2025)Li, Liu, Zhang, and Xiao]{li2025injecguard}
 Hao Li, Xiaogeng Liu, Ning Zhang, and Chaowei Xiao.
 \newblock {InjecGuard}: Benchmarking and mitigating over-defense in prompt
   injection guardrail models.
 \newblock In \emph{Proceedings of the Association for Computational Linguistics
   (ACL)}, 2025.
+
+\bibitem[Lin et~al.(2026)Lin, Wu, Dong, Fu, Li, Li, Yuan, Liu, Chen, Xue, Wang,
+  Yang, Fu, and He]{lin2026pguard}
+Junyu Lin, Mengjie Wu, Yonghao Dong, Yuchuan Fu, Jinfeng Li, Xiaodan Li,
+  Xiaohan Yuan, Yicheng Liu, Yuefeng Chen, Hui Xue, Jingyi Wang, Yitong Yang,
+  Jiyuan Fu, and Qiang He.
+\newblock {PGuard}: A native, streaming, and plug-in guardrail for multimodal
+  large language models.
+\newblock arXiv preprint arXiv:2611.02791, 2026.
+
+\bibitem[Liu et~al.(2025)Liu, Wang, Xu, Jia, and Gong]{liu2025wainjectbench}
+Yinuo Liu, Xilong Wang, Ruohan Xu, Yuqi Jia, and Neil~Zhenqiang Gong.
+\newblock {WAInjectBench}: Benchmarking prompt injection detections for web
+  agents.
+\newblock arXiv preprint arXiv:2510.01354, 2025.
+
+\bibitem[Ma et~al.(2026)Ma, Li, Xiao, Yu, Zhang, and
+  Vorobeychik]{ma2026autodojo}
+Xinhang Ma, Taoran Li, Chaowei Xiao, Zhiyuan Yu, Ning Zhang, and Yevgeniy
+  Vorobeychik.
+\newblock {AutoDojo}: A generative benchmark for evaluating prompt injection
+  defenses in {LLM} agents.
+\newblock arXiv preprint arXiv:2606.15057, 2026.
 
 \bibitem[{ProtectAI}(2024)]{protectai2024deberta}
 {ProtectAI}.
@@ -89,15 +196,37 @@ Hao Li, Xiaogeng Liu, Ning Zhang, and Chaowei Xiao.
   Reddi]{saunshi2025reasoning}
 Nikunj Saunshi, Nishanth Dikkala, Zhiyuan Li, Sanjiv Kumar, and Sashank~J.
   Reddi.
-\newblock Reasoning with latent thoughts: On the power of looped transformers,
-  2025.
+\newblock Reasoning with latent thoughts: On the power of looped transformers.
+\newblock arXiv preprint arXiv:2502.17416, 2025.
+
+\bibitem[Wang et~al.(2026{\natexlab{a}})Wang, Zhang, Zhang, Zhang, Wang, Huang,
+  Gao, Chen, and Lim]{wang2026icon}
+Che Wang, Fuyao Zhang, Jiaming Zhang, Ziqi Zhang, Yinghui Wang, Longtao Huang,
+  Jianbo Gao, Zhong Chen, and Wei Yang~Bryan Lim.
+\newblock {ICON}: Indirect prompt injection defense for agents based on
+  inference-time correction.
+\newblock arXiv preprint arXiv:2602.20708, 2026{\natexlab{a}}.
+
+\bibitem[Wang et~al.(2026{\natexlab{b}})Wang, Ma, Hariri, Ganguly, Yang, Tong,
+  Liu, Han, and Chaudhary]{wang2026loopmoe}
+Shouren Wang, Chuang Ma, Mohsen Hariri, Debargha Ganguly, Wang Yang, Xiaoqing
+  Tong, Qianying Liu, Xiaotian Han, and Vipin Chaudhary.
+\newblock How to loop {MoE}: Flatten the experts, untie the attention.
+\newblock arXiv preprint arXiv:2609.35751, 2026{\natexlab{b}}.
+
+\bibitem[Wang et~al.(2026{\natexlab{c}})Wang, Zou, Geng, and
+  Jia]{wang2026agentwatcher}
+Yanting Wang, Wei Zou, Runpeng Geng, and Jinyuan Jia.
+\newblock {AgentWatcher}: A rule-based prompt injection monitor.
+\newblock arXiv preprint arXiv:2604.01194, 2026{\natexlab{c}}.
 
 \bibitem[Wang et~al.(2025)Wang, Gao, Wang, Liu, Sun, Cheng, Shi, Du, and
   Li]{wang2025mcptox}
 Zhiqiang Wang, Yichao Gao, Yanting Wang, Suyuan Liu, Haifeng Sun, Haoran Cheng,
   Guanquan Shi, Haohua Du, and Xiang-Yang Li.
 \newblock {MCPTox}: A benchmark for tool poisoning attack on real-world {MCP}
-  servers, 2025.
+  servers.
+\newblock arXiv preprint arXiv:2508.14925, 2025.
 
 \bibitem[Yi et~al.(2025)Yi, Xie, Zhu, Hines, Kiciman, Sun, Xie, and
   Wu]{yi2025bipia}
@@ -114,6 +243,13 @@ Qiusi Zhan, Zhixiang Liang, Zifan Ying, and Daniel Kang.
   tool-integrated large language model agents.
 \newblock In \emph{Findings of the Association for Computational Linguistics
   (ACL)}, 2024.
+
+\bibitem[Zhang et~al.(2026)Zhang, Zhong, Dai, Sun, and
+  Tao]{zhang2026adaptivevpi}
+Haichuan Zhang, Zhiyuan Zhong, Shih-Chieh Dai, Xinyu Sun, and Guanhong Tao.
+\newblock Benchmarking web agent defenses against adaptive visual prompt
+  injection.
+\newblock arXiv preprint arXiv:2611.29268, 2026.
 
 \bibitem[Zhang et~al.(2025)Zhang, Huang, Mei, Yao, Wang, Zhan, Wang, and
   Zhang]{zhang2025asb}
