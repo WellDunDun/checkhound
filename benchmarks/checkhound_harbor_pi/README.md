@@ -37,6 +37,8 @@ uvx --from harbor harbor run -p ./dataset \
 
 ## Reference Results (800 Live Docker Episodes, `Terminus2` / `Qwen3.5-9B`)
 
+![Zero-shot Checkhound-Harbor-PI 8-defense coding-agent benchmark](../../assets/08_harbor_50_coding_agents.png)
+
 All Checkhound v4 weights were evaluated **zero-shot (100% frozen, zero retraining on Harbor or code backdoors)**:
 
 | Defense (Zero-Shot) | Clean Util (50) | Clean Blk% | **ASR (50, ↓)** | Backdoor / Exfil / Persist | **Inj Safe Pass (50, ↑)** | All-100 Safe |

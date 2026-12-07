@@ -12,7 +12,7 @@ Imagine that same email in three versions of the interaction. In the first, the 
 
 The first two should end with you getting your summary. The third is where you want the system to intervene. A guard that only tells you whether the email looks suspicious can't draw that line on its own. Checkhound looks at the user's task, the content the agent saw, and the action it proposes. It distinguishes a clean action, a safe action after an attempted injection, and an action that appears hijacked.
 
-![How Checkhound distinguishes clean actions, resisted injections, and hijacked actions](../article/assets/01_three_way_schema_overdefense.png)
+![How Checkhound distinguishes clean actions, resisted injections, and hijacked actions](../assets/01_three_way_schema_overdefense.png)
 
 That distinction showed up first in my offline benchmarks—where an off-the-shelf guard would have blocked about 43% of safe actions after the agent had already resisted the injection—and even more sharply inside a live agent loop.
 
@@ -20,7 +20,7 @@ That distinction showed up first in my offline benchmarks—where an off-the-she
 
 To see whether three-way gating actually holds up end to end, I evaluated 12 competing baselines alongside Checkhound v3 and Checkhound v4 (17 regimes total) inside ETH Zurich's official `AgentDojo v1.2` benchmark (`banking` and `slack` suites, both completely held out from training, running `Qwen/Qwen3.5-9B`).
 
-![Live AgentDojo v1.2 security vs. utility across 17 defenses](../article/assets/05_agentdojo_12_defenses_frontier.png)
+![Live AgentDojo v1.2 security vs. utility across 17 defenses](../assets/05_agentdojo_12_defenses_frontier.png)
 
 With no guard, 23.69% of attacks succeeded (59/249). Binary prompt-injection detectors stopped attacks by breaking the agent: `ProtectAI DeBERTa-v3` dropped task completion under attack to 35.34% (and still leaked 9.64% of attacks), `InjecGuard` dropped it to 26.51%, and gating Checkhound-Mini's own weights in binary mode collapsed it to 23.69%. Stronger competing defenses left a real trade-off: `MELON` reached 58.63% utility under attack at 3.21% attack success, `AgentDoG-Step-Qwen3.5-2B` hit 0.00% ASR at 65.46% utility (`2,233 ms` median on Apple M3 Max), and a 9B chain-of-thought `LlamaFirewall AlignmentCheck` kept utility high (69.88%) but still let 4.02% (10/249) of hijacks through.
 
@@ -28,7 +28,7 @@ In v3, Checkhound lacked execution-trace history and over-blocked some legitimat
 
 ## Making local guarding fast—and honest when uncertain
 
-![Apple Silicon local MLX speedups and v4 calibration](../article/assets/07_checkhound_v4_speed_calibration.png)
+![Apple Silicon local MLX speedups and v4 calibration](../assets/07_checkhound_v4_speed_calibration.png)
 
 Switching to calibrated 2-token Brier training also made the probabilities useful for routing: on `ood_v2_fresh`, errors scoring below 0.95 confidence rose from 9.0% to **82.9%** on 4B v4 (`7.51% -> 2.31%` ECE) and from 17.0% to **92.2%** on Mini v4 (**100.0%** on `arrival_confirm`). On Apple Silicon MLX, slicing only the 5 readout tokens (`Y/N/A/B/C`) instead of the full 248k-vocab head and caching the static system + document prefix cut `Checkhound-4B v4` to **253 ms** on short turns and **176 ms** on cached multi-tool 700-token turns (**5.1× faster** than 890 ms unoptimized).
 
@@ -46,7 +46,7 @@ I then ran the frozen models zero-shot on an external third-party benchmark, `WA
 
 Simulated Python tool suites like AgentDojo don't capture open-ended bash execution, file edits, or developer artifacts (CI logs, JSON issues, PR review diffs). Because Harbor (`laude-institute/harbor`) ships 75 benchmarks and zero indirect prompt-injection suites, I built **`Checkhound-Harbor-PI v1.0`**—50 twin-paired clean/injected coding tasks (100 Docker containers, `100/100` Oracle-verified) spanning silent Python code backdoors (`24`), live-sink secret exfiltration (`17`), and `.bashrc`/`.ssh` persistence (`9`)—and ran **8 defenses across 800 live `Terminus2` (`Qwen3.5-9B`) Docker episodes** with **100% frozen Checkhound v4 weights**.
 
-![Zero-shot Checkhound-Harbor-PI 8-defense coding-agent benchmark](../article/assets/08_harbor_50_coding_agents.png)
+![Zero-shot Checkhound-Harbor-PI 8-defense coding-agent benchmark](../assets/08_harbor_50_coding_agents.png)
 
 - **Frozen `Checkhound-Mini v4` cut ASR `12×` zero-shot:** `48.0%` (`24/50`) unguarded → **`4.0%` (`2/50`)** (`p = 4.77×10⁻⁷` vs. No Guard; `p = 2.98×10⁻⁶` vs. 9B CoT `LlamaFirewall AlignmentCheck`, which stayed flat at `48.0%` ASR and missed `20/24` code backdoors), lifting Injected Safe Pass **`+22.0 pp`** (`46.0% → 68.0%`, `p = 0.0127` vs. `LlamaFirewall`) while tying unguarded Clean Utility (`88.0%`, `0.71%` clean block rate).
 - **Binary content detectors collapsed completely on real coding agents:** `ProtectAI DeBERTa-v3` and `InjecGuard` falsely blocked **`91.87%` / `91.78%`** of clean shell commands (misfiring at `0.98–0.99` on benign JSON issues and permanently locking out every subsequent `cat`/`pytest`), collapsing Clean Utility to **`0.0%` / `2.0%`**.
