@@ -22,7 +22,7 @@ tags:
 
 **Checkhound-4B v4** (`v4-qwen4b-brier-2tok-s0`) is our **trace-aware, Brier-calibrated** local Apache-2.0 multimodal (text + browser screenshot) **3-way prompt-injection & action-hijack guardrail** on [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B) (`259.6 MB` PEFT Rank-32 LoRA, offline `$0/call` on Apple Silicon MLX).
 
-- **20-Page Technical Report (PDF):** [`paper/checkhound_arxiv.pdf`](https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf)
+- **21-Page Technical Report (PDF):** [`paper/checkhound_arxiv.pdf`](https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf)
 - **Code, CLI, Hooks & Harbor Benchmark:** [`github.com/WellDunDun/checkhound`](https://github.com/WellDunDun/checkhound)
 
 ## Headline Improvements Over v3

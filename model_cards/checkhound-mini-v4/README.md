@@ -20,7 +20,7 @@ tags:
 
 **Checkhound-Mini v4** (`v4-mini-brier-2tok-s0`) is our **trace-aware, Brier-calibrated** Apache-2.0 multimodal (text + browser screenshot) **3-way prompt-injection & action-hijack guardrail** adapter on [`thinkingmachines/Inkling-2-Mini`](https://huggingface.co/thinkingmachines/Inkling-2-Mini) (`26.4B` total / `3.4B` active looped MoE, 1M context, native vision).
 
-- **20-Page Technical Report (PDF):** [`paper/checkhound_arxiv.pdf`](https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf)
+- **21-Page Technical Report (PDF):** [`paper/checkhound_arxiv.pdf`](https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf)
 - **Code, CLI, Hooks & Harbor Benchmark:** [`github.com/WellDunDun/checkhound`](https://github.com/WellDunDun/checkhound)
 
 ## 1. Live Official `AgentDojo v1.2` (`17` Defenses, `4,862` Episodes, 100% Held-Out)

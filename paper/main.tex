@@ -417,8 +417,22 @@ Table~\ref{tab:deploy} and Figure~\ref{fig:econ}b summarize production systems t
 \end{itemize}
 
 % =============================================================================
-\section{Limitations and Responsible Deployment}
+\section{Discussion, Limitations, and Responsible Deployment}
 \label{sec:limitations}
+
+\subsection{Small Models as Specialized Decision Models}
+\label{sec:discussion}
+
+Beyond prompt-injection defense, our results highlight a broader systems-ML shift: \textbf{compact open-weight models fine-tuned into narrow, bounded-output decision models now routinely outperform untuned frontier-scale models---and verbose generative judges---on well-scoped production gates at a fraction of the cost and latency.} Four empirical lessons from Checkhound generalize directly to other high-frequency agentic and enterprise decision tasks (such as PII/egress auditing, tool-approval routing, hallucination verification, or policy compliance):
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Small backbones already hold the representations; what they lack is calibrated decision geometry.} Untuned \texttt{Qwen3.5-397B} and 594B \texttt{Inkling-2-Small} still suffer 23\%--50\% benign false-block rates and 12.5\% choice-order flips under the exact same three-way rubric (\S\ref{sec:ladder}). Yet \$6.30 of standard LoRA (\texttt{train\_unembed=False}, 3,700--4,300 structured examples) transforms a $100\times$--$150\times$ smaller dense 4B backbone into a 95.8\% F1, 40/40 pure-pixel visual guard, while a 28.9\,MB \texttt{0.6B} LoRA resolves 68.6\% of live \texttt{AgentDojo} tool calls locally in 41--116\,ms. For structured operational decisions, task-specific post-training on a compact model dominates zero-shot parameter scaling.
+  \item \textbf{Bounded logit readout turns small models into fast, honest routers.} Constraining output to 5 fixed coded tokens (\texttt{Y/N/A/B/C}) eliminates free-text rationale latency and fragile JSON parsing, unlocks 5-row LM-head slicing and prefix KV caching (\textbf{175.9\,ms} local 4B; $19\times$ faster cascade than generative \textsc{AgentDoG-Step-2B}), and makes single-pass Brier calibration cheap enough that small models accurately flag their own uncertainty (82.9\%--100.0\% of errors $<0.95$ confidence). Calibrated uncertainty is what converts an isolated classifier into a practical three-zone (\texttt{allow | escalate | block}) production control plane.
+  \item \textbf{Respect the capacity cliff: cascade down the ladder rather than over-claiming.} Our zero-shot \textsc{Checkhound-Harbor-PI} benchmark (\S\ref{sec:harbor}) maps the exact boundary of small decision models. Compact \texttt{0.6B} and \texttt{4B} tiers handle patterned operational threats (\texttt{AgentDojo} tool hijacks, shell exfiltration, host persistence, visible UI injections) cleanly at 0.00\%--0.23\% clean false-block rates, yet hit a sharp capacity cliff on subtle out-of-distribution semantic Python backdoors (22/24 ASR on \texttt{4B~v4} vs.\ 2/24 on \texttt{Mini~v4}). The winning architecture is therefore \emph{risk- and confidence-routed cascading}---letting tiny local decision models clear routine read-only traffic in tens of milliseconds while routing uncertain or high-consequence state mutations (such as code writes or outbound transfers) to a higher-capacity MoE decision model.
+  \item \textbf{A reusable four-step blueprint.} Practitioners building custom decision models for other agent gates can transfer the exact Checkhound recipe: (i) design a decision-aligned schema that explicitly separates benign lookalikes from true failures; (ii) factor coupled perception and policy checks into orthogonal coded tokens inside one KV-cached pass; (iii) train with cyclic option-slot permutation, frozen unembeddings, and single-pass Brier + label-smoothed CE calibration; and (iv) deploy as a confidence-routed small-to-large cascade backed by hard deterministic tool boundaries.
+\end{enumerate}
+
+\subsection{Limitations and Responsible Deployment}
+\label{sec:limits_detail}
 
 We highlight six explicit limitations so practitioners deploy Checkhound safely:
 \begin{enumerate}[leftmargin=*,nosep]

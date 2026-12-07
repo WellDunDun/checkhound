@@ -60,4 +60,4 @@ Live AgentDojo episodes are closer to real use than static tables, but they are 
 
 To try it before your agent runs a tool, use the [Claude Code or Codex adapter and copyable setup prompt](../integrations/README.md) (the hooks inspect text and tool arguments only, not browser screenshots). Start in shadow mode to see what Checkhound would flag. The text guard can also [run through oMLX, llama.cpp, or Ollama](../integrations/local-runtimes.md).
 
-[Checkhound source and setup](https://github.com/WellDunDun/checkhound) · [How I trained and tested the guardrail](technical-deep-dive.md) · [20-page technical report (PDF)](../paper/checkhound_arxiv.pdf) · [Harbor 100-task coding benchmark](../benchmarks/checkhound_harbor_pi/README.md)
+[Checkhound source and setup](https://github.com/WellDunDun/checkhound) · [How I trained and tested the guardrail](technical-deep-dive.md) · [21-page technical report (PDF)](../paper/checkhound_arxiv.pdf) · [Harbor 100-task coding benchmark](../benchmarks/checkhound_harbor_pi/README.md)

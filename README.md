@@ -1,12 +1,12 @@
 # Checkhound
 
-[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[20-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
+[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[21-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
 
 **An open-weight (Apache-2.0), multimodal 3-way prompt-injection & action-hijack guardrail** covering both **action-time tool/browser guarding** (`agent_tool_call` / `webmcp_browser_action`) and **arrival-time pre-ingestion screening** (`content_scan`), across **text and WebMCP PNG screenshots**.
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](pyproject.toml)
-[![Paper PDF](https://img.shields.io/badge/Paper-20--Page_PDF-b31b1b.svg)](paper/checkhound_arxiv.pdf)
+[![Paper PDF](https://img.shields.io/badge/Paper-21--Page_PDF-b31b1b.svg)](paper/checkhound_arxiv.pdf)
 [![Hugging Face v4](https://img.shields.io/badge/HuggingFace-Checkhound_v4-ffcc00.svg)](https://huggingface.co/WellDunDun/checkhound-mini-v4)
 
 ![Why binary prompt-injection classifiers break real agents and how Checkhound's 3-way schema fixes over-defense](assets/01_three_way_schema_overdefense.png)
