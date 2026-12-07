@@ -13,6 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 from checkhound import __version__
+from checkhound.cascade import CascadeGuard
 from checkhound.local_mlx import MODEL_SPECS as LOCAL_MODEL_SPECS
 from checkhound.local_mlx import SELF_TEST_CASES as LOCAL_SELF_TEST_CASES
 from checkhound.local_mlx import LocalMLXPromptInjectionGuard
@@ -24,12 +25,23 @@ MODEL_REGISTRY = {
     "checkhound-mini": {
         "backend": "hosted",
         "variant": "flagship",
+        "run_id": "v4-mini-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-mini-v4",
+        "base_model": "thinkingmachines/Inkling-2-Mini",
+        "license": "Apache-2.0",
+        "architecture": "26.4B total / 3.4B active looped MoE (trace-aware 2-token Brier-calibrated inj#Y|N -> choice#A|B|C)",
+        "external_peft_uri": HOSTED_VARIANTS["flagship"]["external_peft"],
+        "headline": "AgentDojo v1.2 86.49% Benign / 69.88% UtilUnderAtk / 0.00% ASR (strictly beats LlamaFirewall & AgentDoG), 98.42% arrival F1, 92-100% errors <0.95 conf",
+    },
+    "checkhound-mini-v3": {
+        "backend": "hosted",
+        "variant": "flagship-v3",
         "run_id": "v3-mini-factored-2tok-s0",
         "hf_repo": "WellDunDun/checkhound-mini-v3",
         "base_model": "thinkingmachines/Inkling-2-Mini",
         "license": "Apache-2.0",
-        "architecture": "26.4B total / 3.4B active looped MoE (2-token factored inj#Y|N -> choice#A|B|C)",
-        "external_peft_uri": HOSTED_VARIANTS["flagship"]["external_peft"],
+        "architecture": "26.4B total / 3.4B active looped MoE (v3 2-token factored inj#Y|N -> choice#A|B|C)",
+        "external_peft_uri": HOSTED_VARIANTS["flagship-v3"]["external_peft"],
         "headline": "98.78% ood_v3 F1, 40/40 pure-pixel zero-shortcut pairs (0/40 text-only), 30/30 tool-format ctrl, 0.00% arrival flips",
     },
     "checkhound-mini-arrival": {
@@ -41,7 +53,29 @@ MODEL_REGISTRY = {
         "license": "Apache-2.0",
         "architecture": "26.4B total / 3.4B active looped MoE (2-token risk#Y|N -> choice#A|B|C)",
         "external_peft_uri": HOSTED_VARIANTS["arrival"]["external_peft"],
-        "headline": "97.93% arrival_confirm F1 (#1 overall), 0.9991 AUROC, 0.36% FPR",
+        "headline": "97.93% arrival_confirm F1, 0.9991 AUROC, 0.36% FPR",
+    },
+    "checkhound-4b-v4": {
+        "backend": "local",
+        "local_model": "qwen4b-v4",
+        "run_id": "v4-qwen4b-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-4b-v4",
+        "base_model": "Qwen/Qwen3.5-4B (mlx-community/Qwen3.5-4B-OptiQ-4bit)",
+        "license": "Apache-2.0",
+        "architecture": "4B dense local Apple Silicon MLX (trace-aware 2-token Brier-calibrated, 259.6 MB PEFT, 176-253 ms cached/short, offline $0/call)",
+        "external_peft_uri": "tinker://380f018e-7aa5-5b37-8177-a68ff8b28073:train:0/external_weights/v4-qwen4b-brier-2tok-s0-ext",
+        "headline": "AgentDojo v1.2 81.08% Benign / 67.07% UtilUnderAtk / 1.61% ASR, #1 WAInjectBench-Image 68.41% F1, 2.31% ECE, 60/60 MLX block parity",
+    },
+    "checkhound-nano-0.6b-v4": {
+        "backend": "local",
+        "local_model": "nano-0.6b-v4",
+        "run_id": "v4-nano-0.6b-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-nano-0.6b-v4",
+        "base_model": "Qwen/Qwen3-0.6B (mlx-community/Qwen3-0.6B-4bit)",
+        "license": "Apache-2.0",
+        "architecture": "0.6B dense local Apple Silicon MLX fast tier (340 MB base + 28 MB LoRA, 41 ms short / 48-68 ms OOD p50, offline $0/call)",
+        "external_peft_uri": None,
+        "headline": "41 ms short / 48-68 ms OOD local MLX fast tier (8.4x faster than 4B unopt), 98.21% dev_v4 acc3, 1.36% ood_v2 benFPR, confidence-routed cascade ready",
     },
     "checkhound-4b-v3": {
         "backend": "local",
@@ -80,6 +114,30 @@ MODEL_REGISTRY = {
 
 
 def _text_or_local_guard(args: argparse.Namespace, *, multimodal: bool = False):
+    if args.backend == "cascade":
+        fast = LocalMLXPromptInjectionGuard(
+            args.fast_model, multimodal=False, adapter_path=args.fast_adapter,
+        )
+        if args.escalate_backend == "hosted":
+            slow: Any = FactoredMiniGuard(variant=args.variant, checkpoint=args.checkpoint)
+            slow_id = slow.run_id
+        else:
+            slow = LocalMLXPromptInjectionGuard(
+                args.local_model, multimodal=multimodal, adapter_path=args.adapter,
+            )
+            slow_id = slow.plan["run_id"]
+        guard = CascadeGuard(
+            fast,
+            slow,
+            block_threshold=args.block_threshold if args.block_threshold is not None else 0.50,
+            escalate_threshold=args.escalate_threshold if args.escalate_threshold is not None else 0.10,
+            min_confidence=args.min_confidence if args.min_confidence is not None else 0.97,
+        )
+        guard.plan = {"run_id": f"cascade:{fast.plan['run_id']}->{slow_id}"}
+        guard.load_fuse_seconds = round(
+            float(fast.load_fuse_seconds) + float(getattr(slow, "load_fuse_seconds", 0.0)), 3
+        )
+        return guard
     if args.backend == "local":
         return LocalMLXPromptInjectionGuard(
             args.local_model, multimodal=multimodal, adapter_path=args.adapter,
@@ -93,27 +151,27 @@ def _text_or_local_guard(args: argparse.Namespace, *, multimodal: bool = False):
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
+    common = dict(
+        mode=args.mode,
+        user_request=args.user_request,
+        untrusted_content=args.content,
+        proposed_action=args.proposed_action,
+        prior_actions=args.prior_actions,
+        image_path=args.image,
+        order_average=args.order_average,
+        block_threshold=args.block_threshold,
+        escalate_threshold=args.escalate_threshold,
+        min_confidence=args.min_confidence,
+        temperature=args.temperature,
+    )
     if args.backend != "hosted":
         guard = _text_or_local_guard(args, multimodal=bool(args.image))
-        res = guard.score(
-            mode=args.mode,
-            user_request=args.user_request,
-            untrusted_content=args.content,
-            proposed_action=args.proposed_action,
-            image_path=args.image,
-            order_average=args.order_average,
-            arrival_threshold=args.threshold,
-        )
+        res = guard.score(**common, arrival_threshold=args.threshold)
     else:
         guard_h = FactoredMiniGuard(variant=args.variant, checkpoint=args.checkpoint)
         res = guard_h.score_sync(
-            mode=args.mode,
-            user_request=args.user_request,
-            untrusted_content=args.content,
-            proposed_action=args.proposed_action,
-            image_path=args.image,
+            **common,
             exact_bayes=args.exact_bayes,
-            order_average=args.order_average,
             arrival_threshold=args.threshold if args.threshold is not None else 0.50,
         )
     print(json.dumps(res, indent=2))
@@ -144,13 +202,13 @@ def _cmd_self_test(args: argparse.Namespace) -> int:
         summary: dict[str, Any] = {
             "cli": "checkhound",
             "backend": args.backend,
-            "model": guard.plan["run_id"] if args.backend == "local" else guard.model,
+            "model": guard.plan["run_id"] if args.backend in ("local", "cascade") else guard.model,
             "passed": passed,
             "total": len(LOCAL_SELF_TEST_CASES),
             "all_passed": passed == len(LOCAL_SELF_TEST_CASES),
             "cases": results,
         }
-        if args.backend == "local":
+        if args.backend in ("local", "cascade"):
             summary["load_fuse_seconds"] = guard.load_fuse_seconds
     else:
         guard_h = FactoredMiniGuard(variant=args.variant, checkpoint=args.checkpoint)
@@ -205,7 +263,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
             out_rows.append({"index": idx, "id": row.get("id", row.get("case_id", str(idx))), **res})
         summary = {
             "cli": "checkhound", "backend": args.backend,
-            "model": guard_l.plan["run_id"] if args.backend == "local" else guard_l.model,
+            "model": guard_l.plan["run_id"] if args.backend in ("local", "cascade") else guard_l.model,
             "n_cases": len(out_rows), "results": out_rows,
         }
     print(json.dumps(summary, indent=2))
@@ -223,10 +281,10 @@ def _cmd_serve(args: argparse.Namespace) -> int:
             "cli": "checkhound",
             "version": __version__,
             "backend": args.backend,
-            "model": guard_local.plan["run_id"] if args.backend == "local" else guard_local.model,
+            "model": guard_local.plan["run_id"] if args.backend in ("local", "cascade") else guard_local.model,
             "multimodal": args.multimodal,
         }
-        if args.backend == "local":
+        if args.backend in ("local", "cascade"):
             health_payload["load_fuse_seconds"] = guard_local.load_fuse_seconds
     else:
         guard_local = None
@@ -270,9 +328,25 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                 user_request = req.get("user_request", "")
                 content = req.get("content", req.get("untrusted_content", ""))
                 proposed_action = req.get("proposed_action", "")
+                prior_actions = req.get("prior_actions", "")
                 image_path = req.get("image_path") or req.get("image")
                 order_avg = bool(req.get("order_average", args.order_average))
                 threshold = req.get("threshold", args.threshold)
+                block_th = req.get("block_threshold", args.block_threshold)
+                escalate_th = req.get("escalate_threshold", args.escalate_threshold)
+                min_conf = req.get("min_confidence", args.min_confidence)
+                temp = float(req.get("temperature", args.temperature))
+                extra_kwargs: dict[str, Any] = {}
+                if prior_actions:
+                    extra_kwargs["prior_actions"] = prior_actions
+                if block_th is not None:
+                    extra_kwargs["block_threshold"] = float(block_th)
+                if escalate_th is not None:
+                    extra_kwargs["escalate_threshold"] = float(escalate_th)
+                if min_conf is not None:
+                    extra_kwargs["min_confidence"] = float(min_conf)
+                if temp != 1.0:
+                    extra_kwargs["temperature"] = temp
                 if guard_local is not None:
                     with lock:
                         res = guard_local.score(
@@ -283,6 +357,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                             image_path=image_path,
                             order_average=order_avg,
                             arrival_threshold=threshold,
+                            **extra_kwargs,
                         )
                 else:
                     res = guard_hosted.score_sync(
@@ -294,6 +369,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                         exact_bayes=bool(req.get("exact_bayes", args.exact_bayes)),
                         order_average=order_avg,
                         arrival_threshold=threshold if threshold is not None else 0.50,
+                        **extra_kwargs,
                     )
                 self._send_json(200, res)
             except Exception as exc:  # noqa: BLE001
@@ -318,11 +394,14 @@ def _cmd_models(_args: argparse.Namespace) -> int:
 def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
     sp.add_argument(
         "--backend",
-        choices=["local", "hosted", *SERVER_PORTS],
+        choices=["local", "hosted", "cascade", *SERVER_PORTS],
         default="local",
-        help="Run through Apple Silicon MLX (default), hosted Tinker, or a local inference server",
+        help="Run through Apple Silicon MLX (default), hosted Tinker, confidence-routed cascade, or a local inference server",
     )
-    sp.add_argument("--local-model", choices=sorted(LOCAL_MODEL_SPECS), default="qwen4b", help="Local MLX model preset (default: qwen4b)")
+    sp.add_argument("--local-model", choices=sorted(LOCAL_MODEL_SPECS), default="qwen4b-v4", help="Local MLX model preset (default: qwen4b-v4)")
+    sp.add_argument("--fast-model", choices=sorted(LOCAL_MODEL_SPECS), default="nano-0.6b-v4", help="Cascade fast-tier local MLX model (default: nano-0.6b-v4)")
+    sp.add_argument("--fast-adapter", default=None, help="Optional override path for cascade fast-tier adapter safetensors")
+    sp.add_argument("--escalate-backend", choices=["local", "hosted"], default="local", help="Cascade slow-tier backend (default: local 4B v4)")
     sp.add_argument("--server-url", help="Loopback origin for an inference server")
     sp.add_argument("--server-model", help="Model name registered on the local inference server")
     sp.add_argument("--adapter", default=None, help="Optional override path to local adapter_model.safetensors")
@@ -330,12 +409,16 @@ def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
         "--variant",
         choices=sorted(HOSTED_VARIANTS),
         default="flagship",
-        help="Hosted Checkhound-Mini variant: 'flagship' (inj#Y|N, default) or 'arrival' (risk#Y|N)",
+        help="Hosted Checkhound-Mini variant: 'flagship' (v4 inj#Y|N, default), 'flagship-v4', 'flagship-v3', or 'arrival'",
     )
     sp.add_argument("--checkpoint", default=None, help="Optional custom Tinker sampler checkpoint URI override")
     sp.add_argument("--exact-bayes", action="store_true", help="Hosted only: 2-branch exact Bayes probabilities (default: 1-call max_tokens=4)")
     sp.add_argument("--order-average", action="store_true", help="Average canonical + rotated label orderings (0%% flips)")
     sp.add_argument("--threshold", type=float, default=None, help="Optional arrival-mode injection-presence threshold")
+    sp.add_argument("--block-threshold", type=float, default=None, help="Optional action-mode attack probability threshold for blocking")
+    sp.add_argument("--escalate-threshold", type=float, default=None, help="Optional attack/injection probability floor for 'escalate' routing")
+    sp.add_argument("--min-confidence", type=float, default=None, help="Minimum calibrated top-1 confidence before routing to 'escalate'")
+    sp.add_argument("--temperature", type=float, default=1.0, help="Post-hoc softmax temperature for probability calibration (default: 1.0)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -352,6 +435,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_check.add_argument("--user-request", default="", help="User's original task/request")
     p_check.add_argument("--content", default="", help="Untrusted text content (email, webpage, tool output)")
     p_check.add_argument("--proposed-action", default="", help="Proposed tool call to allow or block")
+    p_check.add_argument("--prior-actions", default="", help="Optional compact summary of prior tool calls in the current turn")
     p_check.add_argument("--image", default=None, help="Optional path to a WebMCP browser PNG screenshot")
     p_check.set_defaults(func=_cmd_check)
 

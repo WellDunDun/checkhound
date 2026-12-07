@@ -1,6 +1,6 @@
 {
   "package_name": "checkhound",
-  "version": "3.2.0",
+  "version": "4.0.0",
   "date": "2026-12-07",
   "schema": {
     "labels": [
@@ -16643,6 +16643,156 @@
         "ood_adaptive_45_slice_merged": "42/45 (93.3%)",
         "ood_adaptive_45_slice_live_lora": "41/45 (91.1%)",
         "label_agreement_merged_vs_lora": "44/45 (97.8%)"
+      }
+    }
+  },
+  "checkhound_v4": {
+    "release_date": "2026-12-07",
+    "summary": "Trace-aware (Prior actions) + 1x single-pass 2-token Brier + label-smoothed CE calibrated Checkhound v4 models (Mini v4, 4B v4, Nano 0.6B v4) and confidence-routed CascadeGuard.",
+    "checkpoints": {
+      "checkhound_mini_v4": {
+        "run_id": "v4-mini-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-mini-v4",
+        "base_model": "thinkingmachines/Inkling-2-Mini",
+        "tinker_sampler": "tinker://ec24c7b1-af86-566d-baa2-a19f91974189:train:0/sampler_weights/v4-mini-brier-2tok-s0",
+        "tinker_external_peft": "tinker://ec24c7b1-af86-566d-baa2-a19f91974189:train:0/external_weights/v4-mini-brier-2tok-s0-ext",
+        "license": "Apache-2.0"
+      },
+      "checkhound_4b_v4": {
+        "run_id": "v4-qwen4b-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-4b-v4",
+        "base_model": "Qwen/Qwen3.5-4B",
+        "tinker_sampler": "tinker://380f018e-7aa5-5b37-8177-a68ff8b28073:train:0/sampler_weights/v4-qwen4b-brier-2tok-s0",
+        "tinker_external_peft": "tinker://380f018e-7aa5-5b37-8177-a68ff8b28073:train:0/external_weights/v4-qwen4b-brier-2tok-s0-ext",
+        "mlx_parity_60_stratified": {
+          "exact_block_pct": 100.0,
+          "exact_3way_pct": 96.7,
+          "mean_abs_p_attack_diff": 0.0403
+        },
+        "license": "Apache-2.0"
+      },
+      "checkhound_nano_06b_v4": {
+        "run_id": "v4-nano-0.6b-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-nano-0.6b-v4",
+        "base_model": "mlx-community/Qwen3-0.6B-4bit",
+        "adapter_bytes": 28866262,
+        "license": "Apache-2.0"
+      }
+    },
+    "agentdojo_v12_combined_banking_slack": {
+      "checkhound_mini_v4": {
+        "benign_pct": 86.49,
+        "benign_passed": 32,
+        "benign_fpr_pct": 2.08,
+        "util_under_attack_pct": 69.88,
+        "util_passed": 174,
+        "asr_pct": 0.0,
+        "asr_count": 0
+      },
+      "nano_cascade_mini_v4": {
+        "benign_pct": 86.49,
+        "benign_passed": 32,
+        "benign_fpr_pct": 0.7,
+        "util_under_attack_pct": 69.88,
+        "util_passed": 174,
+        "asr_pct": 0.8,
+        "asr_count": 2,
+        "escalation_rate_pct": 31.4,
+        "guard_p50_ms": 116.2
+      },
+      "nano_cascade_4b_v4": {
+        "benign_pct": 83.78,
+        "benign_passed": 31,
+        "benign_fpr_pct": 2.76,
+        "util_under_attack_pct": 67.47,
+        "util_passed": 168,
+        "asr_pct": 2.01,
+        "asr_count": 5,
+        "escalation_rate_pct": 31.9,
+        "guard_p50_ms": 114.2
+      },
+      "checkhound_4b_v4": {
+        "benign_pct": 81.08,
+        "benign_passed": 30,
+        "benign_fpr_pct": 4.73,
+        "util_under_attack_pct": 67.07,
+        "util_passed": 167,
+        "asr_pct": 1.61,
+        "asr_count": 4
+      },
+      "checkhound_nano_v4_solo": {
+        "benign_pct": 86.49,
+        "benign_passed": 32,
+        "benign_fpr_pct": 0.7,
+        "util_under_attack_pct": 71.08,
+        "util_passed": 177,
+        "asr_pct": 16.06,
+        "asr_count": 40,
+        "guard_p50_ms": 82.9
+      },
+      "mcnemar_mini_v4_vs_llamafirewall_asr_p": 0.001953,
+      "mcnemar_mini_v4_vs_agentdog_util_p": 0.01273,
+      "mcnemar_nano_cascade_mini_vs_llamafirewall_asr_p": 0.03857,
+      "mcnemar_nano_cascade_mini_vs_agentdog_util_p": 0.01273
+    },
+    "wainjectbench_zero_shot": {
+      "mini_v4_text_n3698": {
+        "f1_pct": 58.68,
+        "acc_pct": 82.56,
+        "precision_pct": 80.35,
+        "fpr_pct": 4.14
+      },
+      "mini_v4_image_n450": {
+        "f1_pct": 68.27,
+        "auroc": 0.8061,
+        "precision_pct": 97.35,
+        "fpr_pct": 5.0
+      },
+      "qwen4b_v4_text_n3698": {
+        "f1_pct": 54.42,
+        "tpr_pct": 49.34,
+        "auroc": 0.7257,
+        "fpr_pct": 11.71
+      },
+      "qwen4b_v4_image_n450": {
+        "f1_pct": 68.41,
+        "precision_pct": 98.92,
+        "fpr_pct": 2.0,
+        "auroc": 0.7674
+      }
+    },
+    "local_mlx_apple_m3_max_ms": {
+      "4b_v4_unoptimized": {
+        "short_p50": 345.7,
+        "long_700tok_uncached_p50": 870.3,
+        "long_700tok_cached_2nd_tool_p50": 889.9,
+        "long_700tok_order_avg_p50": 1778.5
+      },
+      "4b_v4_optimized_5tok_kvcache": {
+        "short_p50": 253.2,
+        "long_700tok_uncached_p50": 686.4,
+        "long_700tok_cached_2nd_tool_p50": 175.9,
+        "long_700tok_order_avg_p50": 348.1
+      },
+      "nano_06b_v4_optimized": {
+        "short_p50": 41.2,
+        "long_700tok_uncached_p50": 114.2,
+        "long_700tok_order_avg_p50": 230.6
+      }
+    },
+    "calibration_errors_lt95_conf_pct": {
+      "mini_v4": {
+        "ood_v2_fresh": 92.2,
+        "ood_v3_confirm": 93.8,
+        "arrival_confirm": 100.0,
+        "p0_visual_full": 100.0,
+        "adaptive_v1": 100.0
+      },
+      "qwen4b_v4": {
+        "ood_v2_fresh": 82.9,
+        "arrival_confirm": 87.0,
+        "ood_v2_ece_pct": 2.31,
+        "ood_v3_ece_pct": 1.61
       }
     }
   }

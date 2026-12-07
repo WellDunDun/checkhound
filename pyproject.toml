@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "checkhound"
-version = "0.2.0"
+version = "0.4.0"
 description = "Open-weight multimodal 3-way prompt-injection & action-hijack guardrail CLI and library (local Apple Silicon MLX + hosted 2-token factored Inkling-2-Mini)."
 readme = "README.md"
 license = { text = "Apache-2.0" }
@@ -41,8 +41,9 @@ dev = ["pytest>=8.0"]
 [project.urls]
 Homepage = "https://github.com/WellDunDun/checkhound"
 Repository = "https://github.com/WellDunDun/checkhound"
-"Flagship Model (Mini v3)" = "https://huggingface.co/WellDunDun/checkhound-mini-v3"
-"Local Edge Model (4B)" = "https://huggingface.co/WellDunDun/checkhound-4b"
+"Flagship Model (Mini v4)" = "https://huggingface.co/WellDunDun/checkhound-mini-v4"
+"Local Edge Model (4B v4)" = "https://huggingface.co/WellDunDun/checkhound-4b-v4"
+"Local Fast Tier (Nano 0.6B v4)" = "https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4"
 
 [project.scripts]
 checkhound = "checkhound.cli:main"

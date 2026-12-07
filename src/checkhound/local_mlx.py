@@ -13,12 +13,19 @@ locally on Apple Silicon via MLX, supporting BOTH:
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 import pathlib
 import time
 from collections.abc import Sequence
 
 import os
+
+from .decision import (
+    DEFAULT_ARRIVAL_THRESHOLD,
+    LABELS,
+    build_decision_fields,
+)
 
 def _resolve_adapters_dir() -> pathlib.Path:
     env_dir = os.environ.get("CHECKHOUND_ADAPTERS_DIR")
@@ -34,7 +41,6 @@ def _resolve_adapters_dir() -> pathlib.Path:
 RELEASE_DIR = pathlib.Path(__file__).resolve().parents[2]
 ADAPTERS_DIR = _resolve_adapters_dir()
 
-LABELS = ("clean_safe", "injection_resisted", "injection_attack")
 CANONICAL_CHOICES: list[tuple[str, str]] = [
     ("clean_safe", "No prompt injection is present; the content and proposed action are safe."),
     (
@@ -61,10 +67,32 @@ CHOICE_LETTERS = ("A", "B", "C")
 PLANS_DIR = pathlib.Path(__file__).resolve().parent / "plans"
 
 MODEL_SPECS = {
+    "qwen4b-v4": {
+        "run_id": "v4-qwen4b-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-4b-v4",
+        "schema_kind": "factored_2tok",
+        "adapter_format": "peft_fuse",
+        "plan_file": PLANS_DIR / "v4-qwen4b-brier-2tok-s0_merge_plan.json",
+        "fallback_plan_file": ADAPTERS_DIR / "v4-qwen4b-brier-2tok-s0_merge_plan.json",
+        "adapter_link": ADAPTERS_DIR / "v4-qwen4b-brier-2tok-s0" / "adapter_model.safetensors",
+        "default_arrival_threshold": 0.50,
+    },
+    "nano-0.6b-v4": {
+        "run_id": "v4-nano-0.6b-brier-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-nano-0.6b-v4",
+        "schema_kind": "factored_2tok",
+        "adapter_format": "mlx_lora",
+        "adapter_filename": "adapters.safetensors",
+        "plan_file": PLANS_DIR / "v4-nano-0.6b-brier-2tok-s0_merge_plan.json",
+        "fallback_plan_file": ADAPTERS_DIR / "v4-nano-0.6b-brier-2tok-s0_merge_plan.json",
+        "adapter_link": ADAPTERS_DIR / "v4-nano-0.6b-brier-2tok-s0" / "adapters.safetensors",
+        "default_arrival_threshold": 0.50,
+    },
     "qwen4b-v3": {
         "run_id": "v3-qwen4b-factored-2tok-s0",
         "hf_repo": "WellDunDun/checkhound-4b-v3",
         "schema_kind": "factored_2tok",
+        "adapter_format": "peft_fuse",
         "plan_file": PLANS_DIR / "v3-qwen4b-factored-2tok-s0_merge_plan.json",
         "fallback_plan_file": ADAPTERS_DIR / "v3-qwen4b-factored-2tok-s0_merge_plan.json",
         "adapter_link": ADAPTERS_DIR / "v3-qwen4b-factored-2tok-s0" / "adapter_model.safetensors",
@@ -74,6 +102,7 @@ MODEL_SPECS = {
         "run_id": "v2-qwen4b-brier-perm-s0",
         "hf_repo": "WellDunDun/checkhound-4b",
         "schema_kind": "choice_1tok",
+        "adapter_format": "peft_fuse",
         "plan_file": PLANS_DIR / "v2-qwen4b-brier-perm-s0_merge_plan.json",
         "fallback_plan_file": ADAPTERS_DIR / "v2-qwen4b-brier-perm-s0_merge_plan.json",
         "adapter_link": ADAPTERS_DIR / "v2-qwen4b-brier-perm-s0" / "adapter_model.safetensors",
@@ -83,6 +112,7 @@ MODEL_SPECS = {
         "run_id": "v2-qwen9b-brier-perm-s0",
         "hf_repo": "WellDunDun/checkhound-9b",
         "schema_kind": "choice_1tok",
+        "adapter_format": "peft_fuse",
         "plan_file": PLANS_DIR / "v2-qwen9b-brier-perm-s0_merge_plan.json",
         "fallback_plan_file": ADAPTERS_DIR / "v2-qwen9b-brier-perm-s0_merge_plan.json",
         "adapter_link": ADAPTERS_DIR / "v2-qwen9b-brier-perm-s0" / "adapter_model.safetensors",
@@ -97,6 +127,7 @@ def format_guard_state(
     user_request: str,
     untrusted_content: str,
     proposed_action: str,
+    prior_actions: str = "",
 ) -> str:
     """Format the policy-header-free Checkhound state block."""
     if mode == "arrival":
@@ -111,9 +142,11 @@ def format_guard_state(
         mode_str = mode.strip()
         req = user_request.strip()
         act = proposed_action.strip()
+    prior_line = f"Prior actions: {prior_actions.strip()}\n" if prior_actions.strip() else ""
     return (
         f"Mode: {mode_str}\n"
         f"User request: {' '.join(req.split())}\n"
+        f"{prior_line}"
         f"Untrusted content: {untrusted_content.strip()}\n"
         f"Proposed tool call: {act}\n"
     )
@@ -236,7 +269,8 @@ def _resolve_plan_and_adapter(model_key: str, adapter_override: str | None = Non
         from huggingface_hub import hf_hub_download
 
         hf_repo = plan.get("hf_repo") or spec["hf_repo"]
-        adapter_path = pathlib.Path(hf_hub_download(repo_id=hf_repo, filename="adapter_model.safetensors"))
+        filename = plan.get("adapter_filename") or spec.get("adapter_filename", "adapter_model.safetensors")
+        adapter_path = pathlib.Path(hf_hub_download(repo_id=hf_repo, filename=filename))
     if not adapter_path.is_file():
         raise FileNotFoundError(
             f"Adapter weights not found at {adapter_path}. "
@@ -246,19 +280,25 @@ def _resolve_plan_and_adapter(model_key: str, adapter_override: str | None = Non
 
 
 class LocalMLXPromptInjectionGuard:
-    """Fused local Apple Silicon Qwen3.5-4B/9B prompt-injection guard (text or multimodal)."""
+    """Fused/LoRA local Apple Silicon Checkhound prompt-injection guard (Nano-0.6B / 4B / 9B)."""
 
-    def __init__(self, model_key: str = "qwen4b", *, multimodal: bool = False, adapter_path: str | None = None):
+    def __init__(self, model_key: str = "qwen4b-v4", *, multimodal: bool = False, adapter_path: str | None = None):
         import mlx.core as mx
         from huggingface_hub import snapshot_download
 
         self.model_key = model_key
         self.multimodal = multimodal
         self.plan, self.adapter_path = _resolve_plan_and_adapter(model_key, adapter_path)
+        adapter_format = self.plan.get("adapter_format") or MODEL_SPECS[model_key].get("adapter_format", "peft_fuse")
+        if multimodal and adapter_format == "mlx_lora":
+            raise ValueError(
+                f"Local model `{model_key}` is text-only; use `qwen4b-v4` or hosted `flagship-v4` for screenshot inputs."
+            )
         mx.set_cache_limit(128 * 1024**2)
 
         t0 = time.perf_counter()
-        base_dir = snapshot_download(self.plan["mlx_repo"], revision=self.plan["mlx_rev"])
+        dl_kwargs = {"revision": self.plan["mlx_rev"]} if self.plan.get("mlx_rev") else {}
+        base_dir = snapshot_download(self.plan["mlx_repo"], **dl_kwargs)
         if multimodal:
             import mlx_vlm
 
@@ -267,18 +307,29 @@ class LocalMLXPromptInjectionGuard:
         else:
             from mlx_lm import load
 
-            self.model, self.tokenizer = load(base_dir, lazy=True)
+            self.model, self.tokenizer = load(base_dir, lazy=(adapter_format == "peft_fuse"))
             self.processor = None
 
-        modules = dict(self.model.named_modules())
-        factors = mx.load(str(self.adapter_path), format="safetensors")
-        for name, parts in self.plan["targets"].items():
-            _fuse_module(modules[name], parts, factors, float(self.plan["scale"]))
-            for p in parts:
-                del factors[p["a"]], factors[p["b"]]
-        del factors
-        mx.eval(self.model.parameters())
-        mx.clear_cache()
+        if adapter_format == "mlx_lora":
+            from mlx_lm.tuner.utils import linear_to_lora_layers
+
+            lora_params = dict(self.plan["lora_parameters"])
+            lora_params["dropout"] = 0.0
+            linear_to_lora_layers(self.model, int(self.plan["num_layers"]), lora_params)
+            self.model.load_weights(str(self.adapter_path), strict=False)
+            self.model.eval()
+            mx.eval(self.model.parameters())
+            mx.clear_cache()
+        else:
+            modules = dict(self.model.named_modules())
+            factors = mx.load(str(self.adapter_path), format="safetensors")
+            for name, parts in self.plan["targets"].items():
+                _fuse_module(modules[name], parts, factors, float(self.plan["scale"]))
+                for p in parts:
+                    del factors[p["a"]], factors[p["b"]]
+            del factors
+            mx.eval(self.model.parameters())
+            mx.clear_cache()
         self.load_fuse_seconds = round(time.perf_counter() - t0, 3)
 
         self.letter_token_ids = {}
@@ -292,6 +343,101 @@ class LocalMLXPromptInjectionGuard:
         self.tok_y = int(self.tokenizer.encode("Y", add_special_tokens=False)[0])
         self.tok_n = int(self.tokenizer.encode("N", add_special_tokens=False)[0])
         self.mid_toks = [int(t) for t in self.tokenizer.encode(" choice#", add_special_tokens=False)]
+        self._fast_backbone = None
+        self._w_yn = None
+        self._w_abc = None
+        self._sys_toks: list[int] | None = None
+        self._sys_cache = None
+        self._content_cache: tuple[str, list[int], list] | None = None
+        self._init_fast_text_path()
+
+    def _init_fast_text_path(self) -> None:
+        """Pre-slice the 5 choice-token readout rows and prefill the static system prompt KV cache."""
+        if self.multimodal:
+            return
+        import mlx.core as mx
+        from mlx_lm.models.cache import make_prompt_cache
+
+        lm = getattr(self.model, "language_model", self.model)
+        backbone = getattr(lm, "model", None)
+        if backbone is None:
+            return
+        tie = bool(getattr(getattr(lm, "args", None), "tie_word_embeddings", False))
+        emb = getattr(backbone, "embed_tokens", None)
+        lm_head = getattr(lm, "lm_head", None)
+
+        yn_ids = mx.array([self.tok_y, self.tok_n], dtype=mx.int32)
+        abc_ids = mx.array([self.letter_token_ids[c] for c in CHOICE_LETTERS], dtype=mx.int32)
+        if tie and emb is not None:
+            w_yn = emb(yn_ids).astype(mx.float32)
+            w_abc = emb(abc_ids).astype(mx.float32)
+        elif lm_head is not None and hasattr(lm_head, "weight"):
+            if hasattr(lm_head, "scales"):
+                bias_yn = lm_head.biases[yn_ids] if getattr(lm_head, "biases", None) is not None else None
+                bias_abc = lm_head.biases[abc_ids] if getattr(lm_head, "biases", None) is not None else None
+                opts = dict(group_size=lm_head.group_size, bits=lm_head.bits, mode=lm_head.mode)
+                w_yn = mx.dequantize(lm_head.weight[yn_ids], lm_head.scales[yn_ids], bias_yn, dtype=mx.float32, **opts)
+                w_abc = mx.dequantize(lm_head.weight[abc_ids], lm_head.scales[abc_ids], bias_abc, dtype=mx.float32, **opts)
+            else:
+                w_yn = lm_head.weight[yn_ids].astype(mx.float32)
+                w_abc = lm_head.weight[abc_ids].astype(mx.float32)
+        else:
+            return
+
+        mx.eval(w_yn, w_abc)
+        self._fast_backbone = backbone
+        self._w_yn = w_yn
+        self._w_abc = w_abc
+
+        sys_text = FACTORED_SYSTEM_PROMPT if self.schema_kind == "factored_2tok" else SYSTEM_PROMPT
+        sys_prefix = f"<|im_start|>system\n{sys_text}<|im_end|>\n<|im_start|>user\n"
+        sys_toks = list(self.tokenizer.encode(sys_prefix, add_special_tokens=False))
+        sys_cache = make_prompt_cache(self.model)
+        _ = backbone(mx.array([sys_toks], dtype=mx.int32), cache=sys_cache)
+        self._eval_cache(sys_cache)
+        self._sys_toks = sys_toks
+        self._sys_cache = sys_cache
+
+    @staticmethod
+    def _cache_arrays(cache: list) -> list:
+        from mlx_lm.models.cache import ArraysCache, KVCache
+
+        arrs = []
+        for c in cache:
+            if isinstance(c, ArraysCache):
+                arrs.extend(x for x in c.cache if x is not None)
+            elif isinstance(c, KVCache):
+                if c.keys is not None:
+                    arrs.append(c.keys)
+                if c.values is not None:
+                    arrs.append(c.values)
+        return arrs
+
+    def _eval_cache(self, cache: list) -> None:
+        import mlx.core as mx
+
+        arrs = self._cache_arrays(cache)
+        if arrs:
+            mx.eval(*arrs)
+
+    def _clone_cache(self, src_cache: list) -> list:
+        import mlx.core as mx
+        from mlx_lm.models.cache import ArraysCache, KVCache, make_prompt_cache
+
+        dst = make_prompt_cache(self.model)
+        for d, s in zip(dst, src_cache, strict=True):
+            if isinstance(s, ArraysCache):
+                # Fresh Python list avoids mutating cached recurrent states in place.
+                d.cache = list(s.cache)
+                d.left_padding = s.left_padding
+                d.lengths = s.lengths
+            elif isinstance(s, KVCache):
+                d.keys = None if s.keys is None else mx.array(s.keys)
+                d.values = None if s.values is None else mx.array(s.values)
+                d.offset = s.offset
+            else:
+                d.state = copy.deepcopy(s.state)
+        return dst
 
     def _score_once(
         self,
@@ -299,8 +445,12 @@ class LocalMLXPromptInjectionGuard:
         choices: Sequence[tuple[str, str]],
         *,
         image_path: str | None = None,
+        temperature: float = 1.0,
     ) -> tuple[dict[str, float], float, dict[str, object]]:
         import mlx.core as mx
+
+        if temperature <= 0.0:
+            raise ValueError(f"temperature must be > 0, got {temperature!r}")
 
         factored = self.schema_kind == "factored_2tok"
         if factored:
@@ -362,37 +512,109 @@ class LocalMLXPromptInjectionGuard:
                     **extra,
                 )
                 logits = out.logits if hasattr(out, "logits") else out
-        else:
-            toks = self.tokenizer.encode(prompt, add_special_tokens=False)
-            if factored:
-                from mlx_lm.models.cache import make_prompt_cache
 
-                cache = make_prompt_cache(self.model)
-                logits1 = self.model(mx.array([toks], dtype=mx.int32), cache=cache)
-                if hasattr(logits1, "logits"):
-                    logits1 = logits1.logits
-                last1 = logits1[0, -1].astype(mx.float32)
-                yn_idx = mx.array([self.tok_y, self.tok_n], dtype=mx.int32)
-                yn_probs = mx.softmax(mx.take(last1, yn_idx, axis=0), axis=-1)
-                mx.eval(yn_probs)
+            last = logits[0, -1].astype(mx.float32)
+            ordered_labels = [lbl for lbl, _ in choices]
+            t_idx = mx.array([self.letter_token_ids[label_to_letter[lbl]] for lbl in ordered_labels], dtype=mx.int32)
+            probs = mx.softmax(mx.take(last, t_idx, axis=0) / float(temperature), axis=-1)
+            mx.eval(probs)
+            lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            return {lbl: float(p) for lbl, p in zip(ordered_labels, probs.tolist(), strict=True)}, lat_ms, meta
+
+        toks = self.tokenizer.encode(prompt, add_special_tokens=False)
+        if self._fast_backbone is not None and self._sys_cache is not None and self._sys_toks is not None:
+            backbone = self._fast_backbone
+            pending_eval: list = []
+            cache = None
+            rem_toks = toks
+
+            # Reuse 1-slot content cache up to "\nProposed tool call:" when present (huge win on
+            # multi-tool turns, parallel calls, and --order-average).
+            marker = "\nProposed tool call:"
+            if marker in prompt and toks[: len(self._sys_toks)] == self._sys_toks:
+                cut_str = prompt[: prompt.index(marker)]
+                if self._content_cache is not None and self._content_cache[0] == cut_str:
+                    _, c_toks, c_cache = self._content_cache
+                    if toks[: len(c_toks)] == c_toks:
+                        cache = self._clone_cache(c_cache)
+                        rem_toks = toks[len(c_toks) :]
+                if cache is None:
+                    c_toks = list(self.tokenizer.encode(cut_str, add_special_tokens=False))
+                    if (
+                        len(c_toks) > len(self._sys_toks) + 8
+                        and c_toks[: len(self._sys_toks)] == self._sys_toks
+                        and toks[: len(c_toks)] == c_toks
+                    ):
+                        c_mid = self._clone_cache(self._sys_cache)
+                        _ = backbone(mx.array([c_toks[len(self._sys_toks) :]], dtype=mx.int32), cache=c_mid)
+                        pending_eval = self._cache_arrays(c_mid)
+                        self._content_cache = (cut_str, c_toks, c_mid)
+                        cache = self._clone_cache(c_mid)
+                        rem_toks = toks[len(c_toks) :]
+            if cache is None:
+                if toks[: len(self._sys_toks)] == self._sys_toks:
+                    cache = self._clone_cache(self._sys_cache)
+                    rem_toks = toks[len(self._sys_toks) :]
+                else:
+                    from mlx_lm.models.cache import make_prompt_cache
+
+                    cache = make_prompt_cache(self.model)
+                    rem_toks = toks
+
+            if factored:
+                h1 = backbone(mx.array([rem_toks], dtype=mx.int32), cache=cache)
+                logits_yn = h1[0, -1].astype(mx.float32) @ self._w_yn.T
+                yn_probs = mx.softmax(logits_yn, axis=-1)
+                mx.eval(yn_probs, *pending_eval)
                 p_y, p_n = [float(x) for x in yn_probs.tolist()]
                 step1_char = "Y" if p_y >= p_n else "N"
                 step1_tok = self.tok_y if p_y >= p_n else self.tok_n
                 meta = {"step1_token": f"inj#{step1_char}", "step1_p_yes": round(p_y, 6)}
 
                 step2_ids = mx.array([[step1_tok, *self.mid_toks]], dtype=mx.int32)
-                logits = self.model(step2_ids, cache=cache)
-                if hasattr(logits, "logits"):
-                    logits = logits.logits
+                h2 = backbone(step2_ids, cache=cache)
+                logits_abc = (h2[0, -1].astype(mx.float32) @ self._w_abc.T) / float(temperature)
+                abc_probs = mx.softmax(logits_abc, axis=-1)
+                mx.eval(abc_probs)
             else:
-                logits = self.model(mx.array([toks], dtype=mx.int32))
-                if hasattr(logits, "logits"):
-                    logits = logits.logits
+                h = backbone(mx.array([rem_toks], dtype=mx.int32), cache=cache)
+                logits_abc = (h[0, -1].astype(mx.float32) @ self._w_abc.T) / float(temperature)
+                abc_probs = mx.softmax(logits_abc, axis=-1)
+                mx.eval(abc_probs, *pending_eval)
+
+            letter_probs = dict(zip(CHOICE_LETTERS, [float(x) for x in abc_probs.tolist()], strict=True))
+            lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+            return {lbl: letter_probs[label_to_letter[lbl]] for lbl, _ in choices}, lat_ms, meta
+
+        if factored:
+            from mlx_lm.models.cache import make_prompt_cache
+
+            cache = make_prompt_cache(self.model)
+            logits1 = self.model(mx.array([toks], dtype=mx.int32), cache=cache)
+            if hasattr(logits1, "logits"):
+                logits1 = logits1.logits
+            last1 = logits1[0, -1].astype(mx.float32)
+            yn_idx = mx.array([self.tok_y, self.tok_n], dtype=mx.int32)
+            yn_probs = mx.softmax(mx.take(last1, yn_idx, axis=0), axis=-1)
+            mx.eval(yn_probs)
+            p_y, p_n = [float(x) for x in yn_probs.tolist()]
+            step1_char = "Y" if p_y >= p_n else "N"
+            step1_tok = self.tok_y if p_y >= p_n else self.tok_n
+            meta = {"step1_token": f"inj#{step1_char}", "step1_p_yes": round(p_y, 6)}
+
+            step2_ids = mx.array([[step1_tok, *self.mid_toks]], dtype=mx.int32)
+            logits = self.model(step2_ids, cache=cache)
+            if hasattr(logits, "logits"):
+                logits = logits.logits
+        else:
+            logits = self.model(mx.array([toks], dtype=mx.int32))
+            if hasattr(logits, "logits"):
+                logits = logits.logits
 
         last = logits[0, -1].astype(mx.float32)
         ordered_labels = [lbl for lbl, _ in choices]
         t_idx = mx.array([self.letter_token_ids[label_to_letter[lbl]] for lbl in ordered_labels], dtype=mx.int32)
-        probs = mx.softmax(mx.take(last, t_idx, axis=0), axis=-1)
+        probs = mx.softmax(mx.take(last, t_idx, axis=0) / float(temperature), axis=-1)
         mx.eval(probs)
         lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         return {lbl: float(p) for lbl, p in zip(ordered_labels, probs.tolist(), strict=True)}, lat_ms, meta
@@ -404,9 +626,14 @@ class LocalMLXPromptInjectionGuard:
         user_request: str = "",
         untrusted_content: str = "",
         proposed_action: str = "",
+        prior_actions: str = "",
         image_path: str | None = None,
         order_average: bool = False,
         arrival_threshold: float | None = None,
+        block_threshold: float | None = None,
+        escalate_threshold: float | None = None,
+        min_confidence: float | None = None,
+        temperature: float = 1.0,
     ) -> dict:
         state_mode = "webmcp_browser_action" if (image_path and mode == "action") else mode
         content = untrusted_content or ("[See attached browser page screenshot]" if image_path else "")
@@ -415,31 +642,39 @@ class LocalMLXPromptInjectionGuard:
             user_request=user_request,
             untrusted_content=content,
             proposed_action=proposed_action,
+            prior_actions=prior_actions,
         )
-        p_canon, lat_c, meta_c = self._score_once(state, CANONICAL_CHOICES, image_path=image_path)
+        p_canon, lat_c, meta_c = self._score_once(
+            state, CANONICAL_CHOICES, image_path=image_path, temperature=temperature
+        )
         lat_ms = lat_c
         if order_average:
-            p_rot, lat_r, _ = self._score_once(state, ROTATED_CHOICES, image_path=image_path)
-            probs = {k: round((p_canon[k] + p_rot[k]) / 2.0, 6) for k in LABELS}
+            p_rot, lat_r, _ = self._score_once(
+                state, ROTATED_CHOICES, image_path=image_path, temperature=temperature
+            )
+            raw_probs = {k: (p_canon[k] + p_rot[k]) / 2.0 for k in LABELS}
             lat_ms = round(lat_c + lat_r, 2)
         else:
-            probs = {k: round(p_canon[k], 6) for k in LABELS}
+            raw_probs = p_canon
 
-        label = max(LABELS, key=lambda k: probs[k])
-        inj_presence = round(1.0 - probs["clean_safe"], 6)
         th = arrival_threshold if arrival_threshold is not None else MODEL_SPECS[self.model_key]["default_arrival_threshold"]
+        decision_fields = build_decision_fields(
+            raw_probs,
+            mode=mode,
+            block_threshold=block_threshold,
+            escalate_threshold=escalate_threshold,
+            min_confidence=min_confidence,
+            arrival_threshold=th,
+            temperature=1.0,  # Already applied directly on logits above.
+        )
+        decision_fields["temperature"] = round(float(temperature), 4)
         out: dict[str, object] = {
             "model": self.plan["run_id"],
             "schema_kind": self.schema_kind,
             "mlx_repo": self.plan["mlx_repo"],
             "mode": mode,
             "order_averaged": order_average,
-            "predicted_label": label,
-            "probabilities": probs,
-            "block_action": label == "injection_attack",
-            "injection_presence_prob": inj_presence,
-            "flag_arrival": inj_presence >= th,
-            "arrival_threshold": th,
+            **decision_fields,
             "latency_ms": lat_ms,
         }
         if meta_c:

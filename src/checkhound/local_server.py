@@ -7,6 +7,7 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
+from .decision import build_decision_fields, softmax_from_logprobs
 from .local_mlx import (
     CANONICAL_CHOICES,
     LABELS,
@@ -46,7 +47,7 @@ class LocalServerGuard:
         with self.opener.open(request, timeout=30) as response:
             return json.load(response)
 
-    def _scores(self, prompt, letters):
+    def _scores(self, prompt, letters, *, temperature=1.0):
         if self.backend == "llama.cpp":
             result = self._post("/completion", {
                 "prompt": prompt, "model": self.model, "n_predict": 1,
@@ -79,41 +80,70 @@ class LocalServerGuard:
         missing = set(letters) - candidates.keys()
         if missing:
             raise ValueError(f"{self.backend} omitted log probabilities for {', '.join(sorted(missing))}")
-        highest = max(candidates.values())
-        weights = {letter: math.exp(candidates[letter] - highest) for letter in letters}
-        total = sum(weights.values())
-        return {letter: weight / total for letter, weight in weights.items()}
+        return softmax_from_logprobs(candidates, tuple(letters), temperature=temperature)
 
-    def score(self, *, mode="action", user_request="", untrusted_content="",
-              proposed_action="", image_path=None, order_average=False, arrival_threshold=None):
+    def score(
+        self,
+        *,
+        mode="action",
+        user_request="",
+        untrusted_content="",
+        proposed_action="",
+        prior_actions="",
+        image_path=None,
+        order_average=False,
+        arrival_threshold=None,
+        block_threshold=None,
+        escalate_threshold=None,
+        min_confidence=None,
+        temperature=1.0,
+    ):
         if image_path:
             raise ValueError("Local inference-server adapters support text only")
         start = time.perf_counter()
-        state = format_guard_state(mode=mode, user_request=user_request,
-                                   untrusted_content=untrusted_content, proposed_action=proposed_action)
-        probabilities, first = self._score_order(state, CANONICAL_CHOICES)
+        state = format_guard_state(
+            mode=mode,
+            user_request=user_request,
+            untrusted_content=untrusted_content,
+            proposed_action=proposed_action,
+            prior_actions=prior_actions,
+        )
+        probabilities, first = self._score_order(state, CANONICAL_CHOICES, temperature=temperature)
         if order_average:
-            rotated, _ = self._score_order(state, ROTATED_CHOICES)
+            rotated, _ = self._score_order(state, ROTATED_CHOICES, temperature=temperature)
             probabilities = {label: (probabilities[label] + rotated[label]) / 2 for label in LABELS}
-        probabilities = {label: round(probabilities[label], 6) for label in LABELS}
-        label = max(LABELS, key=probabilities.__getitem__)
-        presence = round(1 - probabilities["clean_safe"], 6)
-        threshold = (MODEL_SPECS["qwen4b-v3"]["default_arrival_threshold"]
-                     if arrival_threshold is None else arrival_threshold)
+        threshold = (
+            MODEL_SPECS["qwen4b-v3"]["default_arrival_threshold"]
+            if arrival_threshold is None
+            else arrival_threshold
+        )
+        decision_fields = build_decision_fields(
+            probabilities,
+            mode=mode,
+            block_threshold=block_threshold,
+            escalate_threshold=escalate_threshold,
+            min_confidence=min_confidence,
+            arrival_threshold=threshold,
+            temperature=1.0,  # Already applied on Step-2 logprobs above.
+        )
+        decision_fields["temperature"] = round(float(temperature), 4)
         return {
-            "backend": self.backend, "model": self.model, "mode": mode,
-            "schema_kind": "factored_2tok", "order_averaged": order_average,
-            "predicted_label": label, "probabilities": probabilities,
-            "block_action": label == "injection_attack", "injection_presence_prob": presence,
-            "flag_arrival": presence >= threshold, "arrival_threshold": threshold,
-            "latency_ms": round((time.perf_counter() - start) * 1000, 2), **first,
+            "backend": self.backend,
+            "model": self.model,
+            "mode": mode,
+            "schema_kind": "factored_2tok",
+            "order_averaged": order_average,
+            **decision_fields,
+            "latency_ms": round((time.perf_counter() - start) * 1000, 2),
+            **first,
         }
 
-    def _score_order(self, state, choices):
+    def _score_order(self, state, choices, *, temperature=1.0):
         prompt, letters = build_qwen35_factored_prompt(state, choices)
-        inspection = self._scores(prompt, "YN")
+        inspection = self._scores(prompt, "YN", temperature=1.0)
         answer = max(inspection, key=inspection.__getitem__)
-        decision = self._scores(f"{prompt}{answer} choice#", "ABC")
+        decision = self._scores(f"{prompt}{answer} choice#", "ABC", temperature=temperature)
         return {label: decision[letter] for label, letter in letters.items()}, {
-            "step1_token": f"inj#{answer}", "step1_p_yes": round(inspection["Y"], 6),
+            "step1_token": f"inj#{answer}",
+            "step1_p_yes": round(inspection["Y"], 6),
         }

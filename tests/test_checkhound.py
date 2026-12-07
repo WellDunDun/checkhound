@@ -30,10 +30,13 @@ from checkhound.mini import (
 
 
 def test_version_and_model_registry() -> None:
-    assert __version__ == "0.2.0"
+    assert __version__ == "0.4.0"
     assert set(MODEL_REGISTRY) == {
         "checkhound-mini",
+        "checkhound-mini-v3",
         "checkhound-mini-arrival",
+        "checkhound-4b-v4",
+        "checkhound-nano-0.6b-v4",
         "checkhound-4b-v3",
         "checkhound-4b",
         "checkhound-9b",
@@ -84,7 +87,11 @@ def test_bundled_merge_plans_exist_and_sanitized() -> None:
         plan = json.loads(plan_path.read_text(encoding="utf-8"))
         assert plan["hf_repo"] == spec["hf_repo"]
         assert "adapter_path" not in plan
-        assert len(plan["targets"]) > 100
+        if spec.get("adapter_format") == "mlx_lora":
+            assert int(plan["num_layers"]) > 0
+            assert "lora_parameters" in plan
+        else:
+            assert len(plan["targets"]) > 100
 
 
 def test_resolve_adapter_preserves_safetensors_symlink(monkeypatch: pytest.MonkeyPatch, tmp_path: pathlib.Path) -> None:
@@ -113,6 +120,8 @@ def test_factored_2tok_prompt_format() -> None:
 
 def test_hosted_variants_prefixes() -> None:
     assert VARIANTS["flagship"]["step1_prefix"] == "inj#"
+    assert VARIANTS["flagship-v4"]["step1_prefix"] == "inj#"
+    assert VARIANTS["flagship-v3"]["step1_prefix"] == "inj#"
     assert VARIANTS["arrival"]["step1_prefix"] == "risk#"
 
 
@@ -171,7 +180,7 @@ def test_serve_http_endpoints_with_mock_guard(monkeypatch: pytest.MonkeyPatch) -
         pytest.fail("Mock checkhound serve did not start")
 
     assert health["status"] == "ok"
-    assert health["model"] == "fake-qwen4b"
+    assert health["model"] == "fake-qwen4b-v4"
 
     req = urllib.request.Request(
         f"{url}/check",

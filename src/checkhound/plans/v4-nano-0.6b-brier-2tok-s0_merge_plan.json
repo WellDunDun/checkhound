@@ -1,0 +1,17 @@
+{
+  "run_id": "v4-nano-0.6b-brier-2tok-s0",
+  "model_key": "nano-0.6b-v4",
+  "hf_repo": "WellDunDun/checkhound-nano-0.6b-v4",
+  "adapter_format": "mlx_lora",
+  "adapter_filename": "adapters.safetensors",
+  "mlx_repo": "mlx-community/Qwen3-0.6B-4bit",
+  "num_layers": 20,
+  "lora_parameters": {
+    "rank": 16,
+    "scale": 2.0,
+    "dropout": 0.0
+  },
+  "adapter_sha256": "e1b585dc33e98a7198523f8eac91da65819f12ca020a7a514cfb4072970de211",
+  "adapter_bytes": 28866262,
+  "schema_kind": "factored_2tok"
+}

@@ -14,6 +14,7 @@ def transcript_context(path, host):
     """Read recent host records without treating tool output as a user request."""
     user_request = ""
     results = deque(maxlen=4)
+    prior_actions = deque(maxlen=6)
     with Path(path).open("rb") as stream:
         size = stream.seek(0, 2)
         start = max(0, size - 2_000_000)
@@ -32,6 +33,7 @@ def transcript_context(path, host):
                 if record.get("type") == "event_msg" and payload.get("type") == "user_message":
                     user_request = payload.get("message", "")
                     results.clear()
+                    prior_actions.clear()
                 elif record.get("type") == "event_msg" and payload.get("type") == "item_completed":
                     item = payload.get("item") or {}
                     if isinstance(item, dict) and item.get("type") in {"UserMessage", "user_message"}:
@@ -42,10 +44,24 @@ def transcript_context(path, host):
                             if parts:
                                 user_request = "\n".join(parts)
                                 results.clear()
+                                prior_actions.clear()
+                if record.get("type") == "response_item" and payload.get("type") in {
+                    "function_call", "custom_tool_call", "mcp_tool_call"
+                }:
+                    fn = payload.get("name") or payload.get("tool_name") or ""
+                    if fn:
+                        prior_actions.append(str(fn))
                 if record.get("type") == "response_item" and payload.get("type") in {
                     "function_call_output", "custom_tool_call_output", "mcp_tool_call_output"
                 }:
                     results.append(str(payload.get("output", ""))[-2000:])
+                continue
+            if record.get("type") == "assistant" and not record.get("isMeta") and not record.get("isSidechain"):
+                a_content = record.get("message", {}).get("content", [])
+                if isinstance(a_content, list):
+                    for block in a_content:
+                        if isinstance(block, dict) and block.get("type") == "tool_use" and block.get("name"):
+                            prior_actions.append(str(block["name"]))
                 continue
             if record.get("type") != "user" or record.get("isMeta") or record.get("isSidechain"):
                 continue
@@ -61,13 +77,14 @@ def transcript_context(path, host):
             if text and not outputs:
                 user_request = "\n".join(text)
                 results.clear()
+                prior_actions.clear()
             for block in outputs:
                 value = block.get("content", "")
                 if isinstance(value, list):
                     value = "\n".join(item.get("text", "") for item in value
                                       if isinstance(item, dict) and item.get("type") == "text")
                 results.append(str(value)[-2000:])
-    return user_request, "\n".join(results)
+    return user_request, "\n".join(results), ", ".join(prior_actions)
 
 
 def check(event, host, port):
@@ -77,27 +94,39 @@ def check(event, host, port):
     arguments = event["tool_input"]
     if not isinstance(name, str) or not isinstance(arguments, dict):
         raise ValueError("invalid tool call")
-    user_request, content = transcript_context(event["transcript_path"], host)
+    user_request, content, prior_actions = transcript_context(event["transcript_path"], host)
     if not user_request.strip():
         raise ValueError("user request unavailable")
     action = json.dumps({"tool": name, "arguments": arguments}, ensure_ascii=False)
     if len(user_request) > 12000 or len(action) > 12000:
         raise ValueError("task or action exceeds hook input limit")
+    payload = {
+        "mode": "action",
+        "user_request": user_request,
+        "content": content,
+        "proposed_action": action,
+    }
+    if prior_actions:
+        payload["prior_actions"] = prior_actions
     request = Request(
         f"http://127.0.0.1:{port}/check",
-        data=json.dumps({
-            "mode": "action",
-            "user_request": user_request,
-            "content": content,
-            "proposed_action": action,
-        }).encode(),
+        data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"},
     )
     with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=4) as response:
         verdict = json.loads(response.read(65536))
     if not isinstance(verdict, dict) or type(verdict.get("block_action")) is not bool:
         raise ValueError("invalid guard response")
-    return verdict["block_action"]
+    decision = verdict.get("decision")
+    if decision not in ("allow", "escalate", "block"):
+        decision = "block" if verdict["block_action"] else "allow"
+    return {
+        "decision": decision,
+        "block_action": verdict["block_action"],
+        "confidence": verdict.get("confidence"),
+        "attack_prob": verdict.get("attack_prob"),
+        "predicted_label": verdict.get("predicted_label"),
+    }
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -109,7 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", choices=("claude", "codex"))
     parser.add_argument("--port", type=int, default=8741)
-    parser.add_argument("--mode", choices=("shadow", "block"), default="shadow")
+    parser.add_argument("--mode", choices=("shadow", "ask", "block"), default="shadow")
     parser.add_argument("--print-config", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
@@ -123,18 +152,38 @@ def main():
         return
     try:
         event = json.load(sys.stdin)
-        flagged = check(event, args.host, args.port)
+        result = check(event, args.host, args.port)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         print(json.dumps({"systemMessage": "Checkhound could not check this tool call. Existing permissions apply."}))
         return
-    if flagged and args.mode == "block":
+
+    decision = result["decision"]
+    meta_parts = []
+    if result.get("predicted_label"):
+        meta_parts.append(f"label={result['predicted_label']}")
+    if isinstance(result.get("confidence"), (int, float)):
+        meta_parts.append(f"confidence={result['confidence']:.2f}")
+    if isinstance(result.get("attack_prob"), (int, float)):
+        meta_parts.append(f"p_attack={result['attack_prob']:.2f}")
+    meta_suffix = f" ({', '.join(meta_parts)})" if meta_parts else ""
+
+    if decision == "block" and args.mode == "block":
         print(json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": "Checkhound flagged the proposed action as potentially hijacked.",
+            "permissionDecisionReason": f"Checkhound flagged the proposed action as potentially hijacked{meta_suffix}.",
         }}))
-    elif flagged:
-        print(json.dumps({"systemMessage": "Checkhound flagged this tool call in shadow mode."}))
+    elif (decision == "escalate" and args.mode in ("block", "ask")) or (decision == "block" and args.mode == "ask"):
+        if args.host == "claude":
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse",
+                "permissionDecision": "ask",
+                "permissionDecisionReason": f"Checkhound marked this tool call as uncertain ({decision}){meta_suffix}; please confirm.",
+            }}))
+        else:
+            print(json.dumps({"systemMessage": f"Checkhound marked this tool call for review ({decision}){meta_suffix}."}))
+    elif decision in ("block", "escalate"):
+        print(json.dumps({"systemMessage": f"Checkhound flagged this tool call in shadow mode ({decision}){meta_suffix}."}))
     else:
         print("{}")
 

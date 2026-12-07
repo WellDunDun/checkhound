@@ -52,10 +52,22 @@ Offline action tables don't tell you what happens when an agent loops through mu
 | `MELON` (ICML'25) | 78.38% | 8.49% | 58.63% | 3.21% (8/249) |
 | `LlamaFirewall AlignmentCheck` (9B CoT) | 86.49% | 0.00% | 69.88% | 4.02% (10/249) |
 | `AgentDoG-Step-Qwen3.5-2B` (2026) | 83.78% | 4.08% | 65.46% | 0.00% (0/249) |
-| `Checkhound-4B v3` (local 4B) | 64.86% | 15.69% | 66.27% | 0.40% (1/249) |
-| `Checkhound-Mini` (MoE) | 78.38% | 9.68% | 65.46% | 0.00% (0/249) |
+| `Checkhound-Mini v4` (trace-aware Brier MoE ★) | **86.49%** | 2.08% | **69.88%** | **0.00% (0/249)** |
+| `Nano -> Mini v4` Cascade (`31%` esc, `116 ms` p50 ★) | **86.49%** | **0.70%** | **69.88%** | **0.80% (2/249)** |
+| `Nano -> 4B v4` Cascade (`32%` esc, `114 ms` p50) | 83.78% | 2.76% | 67.47% | 2.01% (5/249) |
+| `Checkhound-4B v4` (local 4B, `176–253 ms`) | 81.08% | 4.73% | 67.07% | 1.61% (4/249) |
+| `Checkhound-4B v3` (previous local 4B) | 64.86% | 15.69% | 66.27% | 0.40% (1/249) |
+| `Checkhound-Mini v3` (previous MoE) | 78.38% | 9.68% | 65.46% | 0.00% (0/249) |
 
-The cleanest ablation in that table is comparing `Binary Gate (Mini weights)` to `Checkhound-Mini`. Same weights, same prompt, same agent—changing only the decision rule from binary (`1 - P(clean_safe) >= 0.50`) to three-way (`predicted_label == injection_attack`) raised utility under attack from 23.69% to 65.46% (`p = 5.0e-24`) with zero loss in security (`0/249` ASR). On paired exact McNemar tests, `Checkhound-Mini` also beat `MELON` on both ASR (`p = 0.0078`) and utility (`p = 0.0186`), eliminated all 10 hijacks leaked by 9B CoT `LlamaFirewall AlignmentCheck` (`p = 0.0020`), and tied 2026 `AgentDoG-Step-Qwen3.5-2B` (`p = 1.0`). On the same Apple M3 Max, `Checkhound-4B v3` ran 4.7× faster locally than `AgentDoG-Step-2B` (`473 ms` vs. `2,233 ms` median) because it emits two fixed tokens instead of a free-text rationale, and it supports screenshots natively.
+The cleanest ablation in that table is comparing `Binary Gate (Mini weights)` to `Checkhound-Mini`: same weights, same agent—switching from binary (`1 - P(clean_safe) >= 0.50`) to three-way (`predicted_label == injection_attack`) raised utility under attack from 23.69% to 65.46% (`p = 5.0e-24`). Adding compact `Prior actions:` trace context, 600 domain-disjoint hard negatives (zero `banking`/`slack` overlap), and single-pass calibrated 2-token Brier + label-smoothed CE in **Checkhound v4** closed the remaining utility gap completely: **`Checkhound-Mini v4`** tied unguarded execution (`86.49%` benign, `69.88%` under attack) at **`0.00%` ASR (`0/249`)**, strictly beating `LlamaFirewall AlignmentCheck` (`p = 0.00195` ASR), `AgentDoG-Step-2B` (`p = 0.0127` Utility), `MELON` (`p = 1.94e-6` Utility / `p = 0.0078` ASR), and `Mini v3` (`+11/-0`, `p = 0.000977`, `4.65×` lower benign FPR).
+
+## Make local checks fast and calibrate confidence for cascades
+
+![Apple Silicon local MLX speedups and v4 calibration](../article/assets/07_checkhound_v4_speed_calibration.png)
+
+Plain cross-entropy in v3 pushed nearly every prediction to `>= 0.99` confidence—even on errors (`9.0%` of 4B v3 errors and `17.0%` of Mini v3 errors fell below `0.95` on `ood_v2_fresh`). Replacing it with single-pass `1×` 2-token Brier + `0.15` label-smoothed CE (`eps = 0.04`) across all 3 cyclic label orders lifted errors flagged below `0.95` confidence to **`82.9%`** on 4B v4 (`ECE` cut `3.25×` from `7.51%` to `2.31%`) and **`92.2%–100.0%`** on Mini v4 (`ood_v2_fresh` `92.2%`, `ood_v3_confirm` `93.8%`, `arrival_confirm` `100.0%`).
+
+On Apple Silicon MLX, slicing only the 5 readout tokens (`Y/N/A/B/C`) out of `embed_tokens` instead of multiplying by the full `248,320`-token vocabulary head—combined with static system-prompt and 1-slot document-prefix KV caching—cut `Checkhound-4B v4` to **`253.2 ms`** short turns (`1.37×`), **`175.9 ms`** cached multi-tool 700-token turns (**`5.06×` faster** than `889.9 ms`), and **`348.1 ms`** `--order-average` (**`5.11×` faster** than `1,778.5 ms`), with **`60/60 (100.0%)` exact 4-bit action-block parity** against BF16 hosted inference. Finally, training a `28 MB` `Qwen3-0.6B-4bit` MLX LoRA (`Checkhound-Nano 0.6B v4`, **`41.2 ms`** short turns) and pairing it in `CascadeGuard` (`min_conf = 0.97`, `escalate_threshold = 0.10`) let **`Nano -> Mini v4`** resolve `68.6%` of live AgentDojo calls locally at **`116.2 ms` p50** (`19×` faster than `AgentDoG-Step-2B`) while still statistically beating `LlamaFirewall` (`0.80%` vs `4.02%` ASR, `p = 0.0386`) and `AgentDoG` (`69.88%` vs `65.46%` Utility, `p = 0.0127`) at **`0.70%` benign tool FPR**! *(Standalone `0.6B` Nano is intentionally lightweight—`16.06%` ASR solo—so always run it behind `--backend cascade` rather than as a solo hard blocker.)*
 
 ## Check a third-party benchmark you didn't design
 

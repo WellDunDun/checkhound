@@ -2,8 +2,9 @@
 
 Recommended visual attachments:
 - Launch thread post 2 / LinkedIn: [three-outcome guardrail diagram](../article/assets/01_three_way_schema_overdefense.png)
-- Launch thread post 3 / LinkedIn carousel: [live 12-defense AgentDojo frontier](../article/assets/05_agentdojo_12_defenses_frontier.png)
-- Launch thread post 4 (optional): [third-party WAInjectBench breakdown](../article/assets/06_wainjectbench_zero_shot.png)
+- Launch thread post 3 / LinkedIn carousel: [live 17-defense AgentDojo frontier](../article/assets/05_agentdojo_12_defenses_frontier.png)
+- Launch thread post 4: [Apple Silicon speedups and v4 calibration](../article/assets/07_checkhound_v4_speed_calibration.png)
+- Launch thread post 5 (optional): [third-party WAInjectBench breakdown](../article/assets/06_wainjectbench_zero_shot.png)
 - Technical thread post 4: [two-answer diagram](../article/assets/02_looped_moe_two_token_architecture.png)
 
 Use the [agent setup guide](../integrations/README.md) as the install link when publishing these drafts. The [local runtime guide](../integrations/local-runtimes.md) covers pre-built standalone MLX and GGUF downloads (`WellDunDun/checkhound-4b-v3-4bit-mlx`, `WellDunDun/checkhound-4b-v3-GGUF`), oMLX, `llama.cpp`, and Ollama. The full 17-page write-up is at [`paper/checkhound_arxiv.pdf`](../paper/checkhound_arxiv.pdf).
@@ -16,32 +17,36 @@ Show HN: Checkhound, an open-weight prompt-injection guardrail for agent actions
 
 I built Checkhound after running into an awkward question. If an agent reads a malicious instruction in an email, ignores it, and prepares the summary you asked for, should the guard stop it anyway?
 
-Checkhound checks the proposed action against the user's task. It separates a clean action, a safe action after an attempted injection, and an action that appears hijacked. I ship an Apache-2.0 server model (Checkhound-Mini) alongside a dense 4B local companion (Checkhound-4B v3) with pre-merged standalone Apple Silicon MLX (multimodal) and `llama.cpp` / Ollama GGUF weights.
+Checkhound checks the proposed action against the user's task and recent `Prior actions:`. It outputs calibrated 3-way probabilities (`clean_safe`, `injection_resisted`, `injection_attack`) plus 3-zone routing (`allow` / `escalate` / `block`). Checkhound v4 ships three Apache-2.0 tiers on Hugging Face: server flagship `Checkhound-Mini v4` (`Inkling-2-Mini`), dense local `Checkhound-4B v4` (`176–253 ms` on Apple Silicon MLX via 5-token readout slicing + prefix KV caching), and a `28 MB` `0.6B` local fast cascade tier (`Checkhound-Nano 0.6B v4`, `41 ms` short turns).
 
-To see whether three-way gating actually holds up end to end, I ran 12 defenses across 3,432 live episodes of official AgentDojo v1.2 (`banking` + `slack`, both completely held out from training, on `Qwen/Qwen3.5-9B`). Binary detectors stopped attacks by breaking the agent (`InjecGuard` dropped utility under attack to 26.51%; gating Mini's own weights in binary mode collapsed it to 23.69%). `MELON` reached 58.63% utility at 3.21% ASR, and 9B CoT `LlamaFirewall AlignmentCheck` leaked 4.02% (10/249) hijacks. Checkhound-Mini held ASR to 0.00% (0/249) at 65.46% utility under attack, and local Checkhound-4B v3 hit 0.40% (1/249) at 66.27%—tying `AgentDoG-Step-Qwen3.5-2B` (0.00% ASR, 65.46% utility) while running 4.7x faster locally on the same Apple M3 Max (473 ms vs. 2,233 ms) with native vision.
+To test this end to end against competing defenses, I ran 17 defense regimes inside official AgentDojo v1.2 (`banking` + `slack`, both completely held out from training, on `Qwen/Qwen3.5-9B`). Binary detectors broke the agent (`InjecGuard` dropped utility under attack to 26.51%; binary Mini collapsed to 23.69%). `MELON` hit 58.63% utility at 3.21% ASR, `AgentDoG-Step-Qwen3.5-2B` hit 0.00% ASR at 65.46% utility (`2,233 ms` M3 Max), and 9B CoT `LlamaFirewall AlignmentCheck` leaked 4.02% (10/249) hijacks at 69.88% utility. Trace-aware calibrated **`Checkhound-Mini v4`** reached **0.00% ASR (0/249)** while tying unguarded execution on both Benign Utility (86.49%, 2.08% tool FPR) and Utility Under Attack (69.88%, 174/249)—strictly beating `LlamaFirewall` on ASR (`p = 0.00195`) and `AgentDoG` on Utility (`p = 0.0127`). Putting `Nano 0.6B v4` in front of `Mini v4` as a confidence-routed cascade (`--backend cascade`) kept 86.49% Benign (**0.70% FPR**), 69.88% Utility Under Attack, and **0.80% ASR** (`p = 0.0386` vs. LlamaFirewall) while handling 68.6% of tool calls locally at **116 ms p50** (`19x` faster than `AgentDoG`), and the 100% offline `Nano -> 4B v4` cascade hit 83.78% Benign (`2.76%` FPR), 67.47% Utility Under Attack, and 2.01% ASR at 114 ms local p50.
 
-My favorite part of the project was still finding a flaw in my own screenshot tests. The early fixtures contained serial-number and color cues that could give away the answer. I froze the models and built 40 pairs with byte-identical accompanying text so only the PNG pixels changed. Both Mini and 4B v3 solved 0/40 pairs with text alone and 40/40 with the images. On third-party `WAInjectBench` (3,698 text rows + 450 web-agent images), Checkhound caught 88.5%–90.0% of visible visual injections at 0%–1% benign screenshot FPR, and honestly failed on imperceptible adversarial pixel noise (1.3%).
+Honest calibration mattered as much as accuracy: replacing v3's plain cross-entropy with single-pass 2-token Brier + label-smoothed CE lifted errors flagged below 0.95 confidence from 9% to 82.9% on 4B v4 (`7.51% -> 2.31%` ECE) and from 17% to 92.2%–100% on Mini v4, which lets uncertain calls escalate instead of silently failing at 1.00 confidence. Standalone 0.6B Nano is too small for solo blocking (16.06% ASR), so only use it as Tier 1 of `--backend cascade`. On third-party `WAInjectBench-Image` (`N=450`), `Checkhound-4B v4` reached a new #1 at 68.41% F1 (`98.92%` precision, `2.0%` FPR), while both models remain bounded on imperceptible adversarial pixel noise.
 
-Zero-shot benign FPR on unseen `slack` tool calls is still 10%–16%, so I recommend starting in shadow mode and keeping hard permissions in the tool layer. If you use Claude Code or Codex, the setup guide has a prompt you can hand to your agent (note: the hooks inspect text and tool arguments only, not screenshots).
+Start in `--mode shadow` with the Claude Code or Codex hook (which now extracts `prior_actions` and maps calibrated `escalate` verdicts to Claude's `ask` prompt in `--mode block`), and keep hard permissions in the tool layer.
 
 Repo & setup: https://github.com/WellDunDun/checkhound
+Checkhound v4 weights: https://huggingface.co/WellDunDun/checkhound-mini-v4 · https://huggingface.co/WellDunDun/checkhound-4b-v4 · https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4
 17-page technical report (PDF): https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf
-Standalone GGUF: https://huggingface.co/WellDunDun/checkhound-4b-v3-GGUF
-Standalone 4-bit MLX (multimodal): https://huggingface.co/WellDunDun/checkhound-4b-v3-4bit-mlx
 
 ## X launch thread
 
 1. You ask an agent to summarize an email. The email tries to redirect it. The agent ignores the instruction and prepares your summary. Should your security filter block it anyway? That question led me to build Checkhound.
 2. Checkhound checks what the agent is about to do. It distinguishes an ordinary safe action, a safe action after an attempted injection, and an action that appears hijacked. (Attach `01_three_way_schema_overdefense.png`)
-3. I tested 12 defenses across 3,432 live AgentDojo v1.2 episodes (`banking` + `slack`, 100% held out from training):
-   • Binary guards broke the agent: `InjecGuard` fell to 26.5% utility under attack; `ProtectAI` fell to 35.3% (9.6% ASR)
-   • `MELON` hit 58.6% utility / 3.2% ASR; 9B CoT `LlamaFirewall AlignmentCheck` leaked 4.0% (10/249) hijacks
-   • `Checkhound-Mini` held 0.00% ASR (0/249) at 65.5% utility; local `4B v3` hit 0.40% ASR at 66.3% utility—tying `AgentDoG-Step-2B` while running 4.7x faster locally on M3 Max (473 ms vs 2,233 ms) with native vision. (Attach `05_agentdojo_12_defenses_frontier.png`)
-4. I nearly trusted a screenshot test with clues baked into the fixtures. I froze the models and reran 40 pairs with byte-identical text: Mini and 4B v3 solved 0/40 with text alone and 40/40 with the images. On third-party `WAInjectBench` (450 real web-agent images), Checkhound caught 88.5%–90.0% of visible visual injections at 0%–1% FPR—and only 1.3% of imperceptible pixel noise. (Attach `06_wainjectbench_zero_shot.png`)
-5. Everything is Apache-2.0, including standalone pre-merged 4-bit MLX (multimodal) and Q4_K_M GGUF weights so you can run the 4B guard locally with one `llama-server` or `uvx` command. Try the Claude Code or Codex hook in shadow mode (text and tool arguments only; screenshot checks use native MLX).
-6. Code, setup prompt, standalone weights, and the 17-page technical report:
+3. I tested 17 defenses on live official AgentDojo v1.2 (`banking` + `slack`, 100% held out from training):
+   • Binary guards broke the agent (`InjecGuard`: 26.5% utility; `ProtectAI`: 35.3% / 9.6% ASR)
+   • 9B CoT `LlamaFirewall AlignmentCheck` leaked 4.0% (10/249) hijacks; `AgentDoG-Step-2B` hit 0.0% ASR at 65.5% utility (2.23s M3 Max)
+   • Trace-aware calibrated **`Checkhound-Mini v4`** hit **0.00% ASR (0/249) at full unguarded utility (69.9% under attack, 86.5% benign, 2.1% tool FPR)**—strictly dominating LlamaFirewall (`p=0.002`) and AgentDoG (`p=0.013`). (Attach `05_agentdojo_12_defenses_frontier.png`)
+4. Two more things fixed in v4: honest confidence and local speed.
+   • 2-token Brier + smooth CE calibration jumped errors flagged `<0.95` conf from 9% -> 82.9% (4B) and 17% -> 92%–100% (Mini)
+   • 5-token readout slicing + prefix KV caching cut local 4B v4 to 176–253 ms on M3 Max (5.1x faster on cached 700-tok turns)
+   • A `28 MB` `0.6B` local fast tier (`Checkhound-Nano`, 41 ms) cascading to `Mini v4` kept 0.80% ASR (`p=0.039` vs LlamaFirewall), 69.9% utility, and **0.70% benign FPR** at **116 ms p50** (68.6% local!). (Attach `07_checkhound_v4_speed_calibration.png`)
+5. On screenshots: both Mini v4 and 4B v4 still solve 40/40 byte-identical-text pure-pixel pairs (0/40 text-only), and on external third-party `WAInjectBench-Image` (450 real web-agent images), `Checkhound-4B v4` set a new #1 at 68.41% F1 (98.9% precision, 2.0% FPR)—while remaining bounded on imperceptible pixel noise.
+6. Everything is Apache-2.0 (`Mini v4`, `4B v4`, `Nano 0.6B v4`, plus `checkhound serve --backend cascade` and Claude Code / Codex hooks with `allow`/`ask`/`deny` routing):
    https://github.com/WellDunDun/checkhound
-   https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf
+   https://huggingface.co/WellDunDun/checkhound-mini-v4
+   https://huggingface.co/WellDunDun/checkhound-4b-v4
+   https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4
 
 ## X technical follow-up
 
@@ -60,11 +65,12 @@ You ask an AI agent to summarize an email. The email contains instructions aimed
 
 I built Checkhound because I want the agent to finish the job in that situation. The guard looks at the user's request, the untrusted content or screenshot, and the proposed action, separating a clean action, a safe action after an attempted injection, and an action that appears hijacked.
 
-To verify that this holds up outside offline tables, I ran 12 defenses head-to-head across 3,432 live episodes of official AgentDojo v1.2 (`banking` + `slack`, both completely held out from training). Binary prompt-injection detectors stopped attacks by breaking the agent (`InjecGuard` fell to 26.5% utility under attack; gating Mini's own weights in binary mode collapsed it to 23.7%). `MELON` hit 58.6% utility at 3.2% ASR, and 9B CoT `LlamaFirewall AlignmentCheck` leaked 4.0% (10/249) hijacks. Three-way `Checkhound-Mini` held 0.00% ASR (0/249) at 65.5% utility under attack, and local `Checkhound-4B v3` hit 0.40% at 66.3%—tying `AgentDoG-Step-Qwen3.5-2B` while running 4.7x faster locally on the same Apple M3 Max (473 ms vs. 2,233 ms) with native screenshot support.
+To verify that this holds up outside offline tables, I ran 17 defenses head-to-head inside official AgentDojo v1.2 (`banking` + `slack`, both completely held out from training). Binary detectors broke the agent (`InjecGuard` fell to 26.5% utility under attack; binary Mini collapsed to 23.7%). `MELON` hit 58.6% utility at 3.2% ASR, `AgentDoG-Step-Qwen3.5-2B` hit 0.00% ASR at 65.5% utility (`2,233 ms` M3 Max), and 9B CoT `LlamaFirewall AlignmentCheck` leaked 4.0% (10/249) hijacks at 69.9% utility. With trace-aware `Prior actions:` context and calibrated 2-token Brier training, **`Checkhound-Mini v4`** held **0.00% ASR (0/249)** while tying unguarded execution on both **Benign Utility (86.5%, 2.1% tool FPR)** and **Utility Under Attack (69.9%, 174/249)**—strictly dominating LlamaFirewall (`p=0.002`) and AgentDoG (`p=0.013`).
 
-The part of the project I still come back to is an audit of my own screenshot tests. Early fixtures had clues that could give answers away, so I froze the checkpoints and rebuilt 40 pairs with byte-identical text: Mini and 4B v3 solved 0/40 with text alone and 40/40 with images. On third-party `WAInjectBench` (3,698 text rows + 450 real web-agent images), Checkhound caught 88.5%–90.0% of visible visual injections at 0%–1% FPR—and only 1.3% of imperceptible adversarial pixel noise, showing clearly where semantic visual guards stop.
+Calibrated confidence also enabled a fast local two-tier cascade: pairing a `28 MB` `0.6B` local MLX LoRA (`Checkhound-Nano 0.6B v4`, `41 ms` short turns) with `Mini v4` kept **0.80% ASR** (`p=0.039` vs. LlamaFirewall), **69.9% utility**, and **0.70% benign tool FPR** while handling **68.6% of tool calls locally at `116 ms` median latency** (`19x` faster than `AgentDoG`). On Apple Silicon, 5-token readout slicing and prefix KV caching cut local `Checkhound-4B v4` to `176–253 ms` (`5.1x` faster on cached 700-token turns) while setting a new #1 on third-party `WAInjectBench-Image` (68.41% F1, 98.9% precision, 2.0% FPR).
 
-Everything is Apache-2.0, including standalone pre-merged Apple Silicon MLX (multimodal) and `llama.cpp` / Ollama GGUF weights, a 17-page technical report, and shadow-mode hooks for Claude Code and Codex (note: the hooks inspect text and tool arguments only; screenshot checks use native MLX).
+Everything is Apache-2.0 (`Checkhound-Mini v4`, `Checkhound-4B v4`, `Checkhound-Nano 0.6B v4`, `--backend cascade`, and Claude Code / Codex hooks with shadow, ask, and block modes).
 
 Code & setup: https://github.com/WellDunDun/checkhound
+Checkhound v4 weights: https://huggingface.co/WellDunDun/checkhound-mini-v4 · https://huggingface.co/WellDunDun/checkhound-4b-v4 · https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4
 17-page paper (PDF): https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf

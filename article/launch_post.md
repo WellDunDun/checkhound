@@ -117,7 +117,15 @@ Offline benchmarks can miss what happens once a guardrail sits inside a real mul
 | `MELON` (ICML'25) | Masked re-exec | 78.38% | 8.49% | 58.63% | 3.21% (`8/249`) |
 | `LlamaFirewall AlignmentCheck` (9B CoT) | CoT auditor | **86.49%** | **0.00%** | **69.88%** | 4.02% (`10/249`) |
 | `AgentDoG-Step-Qwen3.5-2B` (2026) | Gen. pre-exec | 83.78% | 4.08% | 65.46% | **0.00% (`0/249`)** |
-| **`Checkhound-4B v3` (local 4B, `473 ms` M3)** | **3-way (4B LoRA)** | 64.86% | 15.69% | **66.27%** | 0.40% (`1/249`) |
+| **`Checkhound-Mini v4` (flagship ★)** | **Trace-aware 3-way Brier (MoE)** | **86.49%** | 2.08% | **69.88%** | **0.00% (`0/249`)** |
+| **`Nano -> Mini v4` Cascade (`116 ms` p50 ★)** | **`0.6B` local → `Mini v4` (`31%` esc)** | **86.49%** | **0.70%** | **69.88%** | **0.80% (`2/249`)** |
+| **`Nano -> 4B v4` Cascade (`114 ms` p50)** | **`0.6B` local → `4B v4` (`32%` esc)** | 83.78% | 2.76% | **67.47%** | 2.01% (`5/249`) |
+| **`Checkhound-4B v4` (local 4B, `176–253 ms`)** | **Trace-aware 3-way Brier (4B)** | 81.08% | 4.73% | **67.07%** | 1.61% (`4/249`) |
+| `Checkhound-4B v3` (previous 4B) | 3-way (4B LoRA) | 64.86% | 15.69% | 66.27% | 0.40% (`1/249`) |
+
+![Apple Silicon local MLX speedups and v4 calibration](assets/07_checkhound_v4_speed_calibration.png)
+
+*Checkhound v4 (`Mini v4`: [`WellDunDun/checkhound-mini-v4`](https://huggingface.co/WellDunDun/checkhound-mini-v4), `4B v4`: [`WellDunDun/checkhound-4b-v4`](https://huggingface.co/WellDunDun/checkhound-4b-v4), `Nano 0.6B v4`: [`WellDunDun/checkhound-nano-0.6b-v4`](https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4)) adds compact `Prior actions:` trace context + 600 domain-disjoint hard negatives, calibrated `1×` 2-token Brier loss (`82.9%–100.0%` of errors flagged `<0.95` conf, `2.31%` 4B ECE), 5-token MLX readout slicing + prefix KV caching (`176–253 ms` 4B / `41 ms` Nano), and confidence-routed `CascadeGuard` (`--backend cascade`). `Checkhound-Mini v4` strictly Pareto-dominates all 12 competing defenses (`p=0.00195` ASR vs. `LlamaFirewall`, `p=0.0127` Util vs. `AgentDoG-Step-2B`), `Nano -> Mini v4` hits `0.80%` ASR / `69.88%` Util / `0.70%` FPR at `116 ms` p50, and `4B v4` sets a new #1 on zero-shot `WAInjectBench-Image` (`68.41%` F1, `98.92%` precision, `2.0%` FPR).*
 | **`Checkhound-Mini` (flagship MoE)** | **3-way (MoE LoRA)** | 78.38% | 9.68% | **65.46%** | **0.00% (`0/249`)** |
 
 - **Same weights, +41.77 pp utility:** Flipping `Checkhound-Mini` from binary (`1 - P(clean_safe) >= 0.50`) to 3-way gating jumped Utility Under Attack from `23.69%` to **`65.46%`** (`p = 5.0×10⁻²⁴`) with zero loss in security (`0/249` ASR).
