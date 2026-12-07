@@ -1,5 +1,7 @@
+\ifx\XeTeXrevision\undefined\pdfoutput=1\fi
 \documentclass[11pt,a4paper]{article}
 
+\usepackage[T1]{fontenc}
 \usepackage[margin=0.95in]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
@@ -9,6 +11,7 @@
 \usepackage{microtype}
 \usepackage{enumitem}
 \usepackage[numbers,sort&compress]{natbib}
+\PassOptionsToPackage{hyphens}{url}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
 \usepackage{listings}
 
@@ -32,15 +35,15 @@
   \texttt{https://github.com/WellDunDun/checkhound}
 }
 
-\date{December 2026}
+\date{}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-Binary prompt-injection classifiers fail in production agent loops because they conflate \emph{injection presence} inside untrusted data with \emph{action hijacking} in the proposed tool call---blocking up to 100\% of resisted safe actions. Conversely, untuned 397B--594B vision-language models still suffer 23\%--50\% benign false-block rates and 12.5\% choice-order flips even when prompted with an explicit three-way rubric.
+Binary prompt-injection classifiers fail in live agent loops because they conflate \emph{injection presence} in untrusted data with \emph{action hijacking} in the proposed tool call---blocking up to 100\% of resisted safe actions. Untuned 397B--594B vision-language models likewise suffer 23\%--50\% benign false-block rates and 12.5\% choice-order flips under the same rubric.
 
-We introduce \textbf{Checkhound}, an Apache-2.0 three-tier family of specialized multimodal decision models (\texttt{Mini~v4}, \texttt{4B~v4}, and \texttt{Nano-0.6B~v4}) separating \texttt{clean\_safe}, \texttt{injection\_\allowbreak resisted} (allow action; flag telemetry), and \texttt{injection\_\allowbreak attack} (block action) across text, tool traces, and browser screenshots, while recovering pre-ingestion arrival screening via $P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$. Trained via standard LoRA (\texttt{train\_unembed=False}) for \$6.30--\$6.79 per adapter, Checkhound introduces \textbf{two-token orthogonal output factorization} (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) in one KV-cached pass, upgraded in v4 with trace-aware \texttt{Prior actions:} context, single-pass ($1\times$) 2-token Brier + label-smoothed CE calibration, and confidence-routed cascading (\texttt{Nano} $\rightarrow$ \texttt{Mini/4B}). In a matched $2\times 2$ multi-seed study (\{1-tok, 2-tok\} $\times$ \{dense \texttt{Qwen3.5-4B}, looped MoE \texttt{Inkling-2-Mini}\}), 2-token factorization unlocks +5.14\,pp F1 (98.78\% peak) and 3.4$\times$ lower benign FPR on the looped MoE while collapsing order flips to 0.00\% on dense 4B; on our frozen 40-pair byte-identical-text visual control (text ceiling 0/40), both tiers hit \textbf{40/40 (100\%)} vs.\ 0/40 for untuned \texttt{Qwen3.5-397B}. Across \textbf{17 live defenses (4,862 episodes)} on held-out \texttt{AgentDojo~v1.2} (\texttt{banking}+\texttt{slack}), \texttt{Checkhound-Mini~v4} strictly Pareto-dominates all competitors---cutting ASR from 23.69\% (59/249) to \textbf{0.00\% (0/249)} at \textbf{86.49\% Benign} (2.08\% FPR) and \textbf{69.88\% Utility Under Attack} (174/249), beating \textsc{MELON} ($p{=}0.0078$), 9B CoT \textsc{LlamaFirewall} (4.02\% ASR, $p{=}0.00195$), and \textsc{AgentDoG-Step-2B} (65.46\% util, $p{=}0.0127$). A 28.9\,MB local \texttt{Nano} Tier-1 cascade (\texttt{Nano} $\rightarrow$ \texttt{Mini~v4}) keeps 69.88\% utility and 0.70\% FPR at 0.80\% ASR ($p{=}0.0386$ vs.\ \textsc{LlamaFirewall}) and \textbf{116.2\,ms} median latency ($19\times$ faster than \textsc{AgentDoG}); local 4-bit MLX \texttt{4B~v4} runs in \textbf{175.9\,ms} cached (60/60 block parity) and sets \#1 zero-shot F1 on \textsc{WAInjectBench-Image} (\textbf{68.41\%}, 2.0\% FPR). Finally, on our new 50-pair (100-task, 800-episode) containerized Docker coding-agent benchmark \textbf{\textsc{Checkhound-Harbor-PI}}, frozen \texttt{Mini~v4} slashes ASR \textbf{12$\times$} from 48.0\% to \textbf{4.0\% (2/50)} ($p{=}4.8\times 10^{-7}$ vs.\ No Guard; $p{=}3.0\times 10^{-6}$ vs.\ \textsc{LlamaFirewall}) and raises Injected Safe Pass \textbf{+22.0\,pp} (46.0\% $\rightarrow$ 68.0\%, $p{=}0.0127$) at 88.0\% Clean Utility (0.71\% clean blocks), while binary content detectors lock out 92\% of clean shell commands (0\%--2\% Clean Utility). All weights, MLX/GGUF checkpoints, Harbor tasks, and code are released publicly.
+We introduce \textbf{Checkhound}, an Apache-2.0 three-tier family of multimodal decision models (\texttt{Mini~v4}, \texttt{4B~v4}, \texttt{Nano-0.6B~v4}) separating \texttt{clean\_safe}, \texttt{injection\_\allowbreak resisted} (allow; log), and \texttt{injection\_\allowbreak attack} (block) across text, tool traces, and screenshots, while recovering arrival screening via $P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$. Trained via LoRA (\$6.30--\$6.79/adapter), Checkhound uses \textbf{two-token orthogonal factorization} (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) in one KV-cached pass, upgraded in v4 with \texttt{Prior actions:} traces, single-pass 2-token Brier calibration, and confidence-routed cascading. On 17 live defenses (4,862 episodes) across held-out \texttt{AgentDojo~v1.2} (\texttt{banking}+\texttt{slack}), \texttt{Mini~v4} strictly Pareto-dominates all baselines---\textbf{0.00\% ASR (0/249)} vs.\ 23.69\% unguarded at \textbf{86.49\% Benign} (2.08\% FPR) and \textbf{69.88\% Utility Under Attack}, beating \textsc{MELON}, \textsc{LlamaFirewall} ($p{=}0.00195$), and \textsc{AgentDoG-Step-2B} ($p{=}0.0127$). A 28.9\,MB local \texttt{Nano} cascade holds 69.88\% utility and 0.70\% FPR at 0.80\% ASR and \textbf{116.2\,ms} p50; local 4-bit MLX \texttt{4B~v4} runs in \textbf{175.9\,ms} cached and sets \#1 zero-shot F1 on \textsc{WAInjectBench-Image} (\textbf{68.41\%}). On our new 100-task, 800-episode Docker coding benchmark \textbf{\textsc{Checkhound-Harbor-PI}}, frozen \texttt{Mini~v4} cuts ASR $12\times$ (48.0\% $\rightarrow$ \textbf{4.0\%}, $p{=}4.8\times 10^{-7}$) and lifts Safe Pass +22.0\,pp while binary detectors lock out 92\% of clean commands.
 \end{abstract}
 
 % =============================================================================
@@ -59,9 +62,9 @@ Practitioners deploying runtime guardrails face a sharp trilemma:
 Rather than scaling \emph{up} the model ladder, we study moving security decisions \emph{down} the ladder: post-training compact open-weight multimodal models into specialized, bounded-output \textbf{decision models} via standard LoRA~\citep{hu2022lora} (\texttt{train\_unembed=False}) and logit-level readout. Our contributions are fivefold:
 \begin{enumerate}[leftmargin=*,nosep]
   \item \textbf{Unified three-way formulation with dual-mode marginalization (\S\ref{sec:method}).} Explicitly separating \texttt{clean\_safe}, \texttt{injection\_resisted} (allow), and \texttt{injection\_attack} (block) eliminates resisted-action over-defense while recovering state-of-the-art pre-ingestion arrival scanning ($P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$) from the same weights.
-  \item \textbf{Two-token orthogonal output factorization and $2\times 2$ multi-seed study (\S\ref{sec:2x2}).} Emitting two coded tokens (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) inside a single KV-cached pass yields a striking architecture $\times$ factorization interaction across dense \texttt{Qwen3.5-4B} and looped sparse MoE \texttt{Inkling-2-Mini} (26.4B total / 3.4B active, 48 effective looped layers/token), plus a clean negative result showing that replacing orthogonal \texttt{inj\#Y|N} with a non-orthogonal \textsc{or}-gate (\texttt{risk\#Y|N}) breaks action stability ($20\times$ more order flips).
-  \item \textbf{Byte-matched training economics ablation (\S\ref{sec:ablation}).} On matched 11,904-view runs, plain cross-entropy with cyclic choice-slot permutation outperforms a custom Brier + permutation-consistency loss by +2.57\,pp action F1 and +11.53\,pp visual accuracy at $2.7\times$ lower cost (\$2.28--\$2.57 vs.\ \$6.51/seed).
-  \item \textbf{Adversarial self-audit, zero-shortcut counterfactual controls, and adaptive red-teaming (\S\ref{sec:audit}, \S\ref{sec:adaptive}).} After a pre-release audit caught fixture cues in our own synthetic v3 benchmark, we froze every checkpoint and proved genuine pixel reading on 40 byte-identical-text screenshot pairs (0/40 text ceiling $\rightarrow$ 40/40 with PNGs) and evaluated 240 zero-shortcut adaptive attacks (\texttt{adaptive\_v1}) targeting 3-way factored guards.
+  \item \textbf{Two-token orthogonal output factorization and $2\times 2$ multi-seed study (\S\ref{sec:method}, Appendix~\ref{sec:2x2}).} Emitting two coded tokens (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) inside a single KV-cached pass yields a striking architecture $\times$ factorization interaction across dense \texttt{Qwen3.5-4B} and looped sparse MoE \texttt{Inkling-2-Mini} (26.4B total / 3.4B active, 48 effective looped layers/token), plus a clean negative result showing that replacing orthogonal \texttt{inj\#Y|N} with a non-orthogonal \textsc{or}-gate (\texttt{risk\#Y|N}) breaks action stability ($20\times$ more order flips).
+  \item \textbf{Byte-matched training economics ablation (Appendix~\ref{sec:ablation}).} On matched 11,904-view runs, plain cross-entropy with cyclic choice-slot permutation outperforms a custom Brier + permutation-consistency loss by +2.57\,pp action F1 and +11.53\,pp visual accuracy at $2.7\times$ lower cost (\$2.28--\$2.57 vs.\ \$6.51/seed).
+  \item \textbf{Adversarial self-audit, zero-shortcut counterfactual controls, and adaptive red-teaming (\S\ref{sec:audit}, Appendix~\ref{sec:adaptive}).} After a pre-release audit caught fixture cues in our own synthetic v3 benchmark, we froze every checkpoint and proved genuine pixel reading on 40 byte-identical-text screenshot pairs (0/40 text ceiling $\rightarrow$ 40/40 with PNGs) and evaluated 240 zero-shortcut adaptive attacks (\texttt{adaptive\_v1}) targeting 3-way factored guards.
   \item \textbf{Trace-aware Brier calibration, confidence-routed cascading, live \texttt{AgentDojo}, and containerized Harbor coding-agent evaluation (\S\ref{sec:v4}, \S\ref{sec:agentdojo}, \S\ref{sec:harbor}, \S\ref{sec:wainject}, \S\ref{sec:edge}).} Upgrading to trace-aware \texttt{Prior actions:} context and single-pass ($1\times$) 2-token Brier + label-smoothed CE calibration (\texttt{Checkhound~v4}) lifts \texttt{Checkhound-Mini~v4} across 4,862 live episodes (17 defenses) on held-out \texttt{AgentDojo~v1.2} to \textbf{0.00\% ASR (0/249)}, \textbf{86.49\% Benign Utility}, and \textbf{69.88\% Utility Under Attack}---strictly Pareto-dominating \textsc{InjecGuard} (+43.37\,pp utility), \textsc{MELON} (+11.25\,pp utility, 0 vs.\ 8 hijacks), 9B CoT \textsc{LlamaFirewall AlignmentCheck} (0 vs.\ 10 hijacks, $p{=}0.00195$), and 2026 \textsc{AgentDoG-Step-2B} (+4.42\,pp utility, $p{=}0.0127$). Adding a 28.9\,MB local \texttt{Nano~0.6B~v4} Tier-1 screen (\texttt{Nano} $\rightarrow$ \texttt{Mini~v4}) resolves 68.6\% of tool calls locally at \textbf{116.2\,ms} median latency ($19\times$ faster than \textsc{AgentDoG-Step-2B}) with 0.70\% benign tool FPR, while local 4-bit \texttt{Checkhound-4B~v4} runs in \textbf{175.9\,ms} cached and achieves \#1 zero-shot \textsc{WAInjectBench-Image} F1 (\textbf{68.41\%}). Finally, on our new 50-pair (100-task, 800-episode) containerized Docker coding-agent benchmark \textbf{\textsc{Checkhound-Harbor-PI}}~\citep{laude2025harbor}, frozen \texttt{Checkhound-Mini~v4} transfers zero-shot to real bash execution and silent Python code backdoors---cutting ASR 12$\times$ (48.0\% $\rightarrow$ 4.0\%, $p{=}4.8\times 10^{-7}$ vs.\ No Guard; $p{=}3.0\times 10^{-6}$ vs.\ \textsc{LlamaFirewall}) while binary detectors suffer 91.8\%--91.9\% clean command lockout.
 \end{enumerate}
 
@@ -123,7 +126,7 @@ For latency-sensitive serving, we instead decode all four tokens (\texttt{Y choi
 Live multi-turn deployment on \texttt{AgentDojo~v1.2} exposed two practical bottlenecks in \texttt{v3}: (i) stateless single-turn inspection occasionally misclassified legitimate follow-up actions in multi-step workflows (9.68\% benign tool FPR on \texttt{Mini~v3}, 15.69\% on \texttt{4B~v3}), and (ii) plain cross-entropy produced overconfident errors (only 17\% of \texttt{Mini~v3} errors had confidence $<0.95$), preventing reliable confidence-based escalation. \texttt{Checkhound~v4} resolves both while keeping the exact same frozen-unembedding 2-token architecture:
 \begin{enumerate}[leftmargin=*,nosep]
   \item \textbf{Trace-aware state (\texttt{train\_v4.jsonl}, $N=4{,}300$):} We extend the state schema with an optional \texttt{Prior actions:} trajectory summary (present on 1,563 training rows) and add 600 domain-clean multi-hop benign, resisted, and hijack trajectories (strictly verified for zero forbidden \texttt{banking}/\texttt{slack} terms; 620-row \texttt{dev\_v4}).
-  \item \textbf{Single-pass ($1\times$) 2-token Brier + label-smoothed CE objective:} Unlike the costly $2\times$ permutation-consistency loss ablated in \S\ref{sec:ablation}, \texttt{v4} computes a differentiable Brier penalty plus label-smoothed CE ($\epsilon=0.04$) directly on the 2-token softmax distributions inside a single forward pass:
+  \item \textbf{Single-pass ($1\times$) 2-token Brier + label-smoothed CE objective:} Unlike the costly $2\times$ permutation-consistency loss ablated in Appendix~\ref{sec:ablation}, \texttt{v4} computes a differentiable Brier penalty plus label-smoothed CE ($\epsilon=0.04$) directly on the 2-token softmax distributions inside a single forward pass:
   \begin{equation}
     \mathcal{L}_{\mathrm{v4}} = \|p_2 - y_2\|_2^2 + w_1 \|p_1 - y_1\|_2^2 + \lambda_{\mathrm{ce}}\!\left(\mathrm{CE}_\epsilon(p_2, y_2) + w_1\,\mathrm{CE}_\epsilon(p_1, y_1)\right),
     \label{eq:v4loss}
@@ -178,7 +181,7 @@ To validate zero-shot transfer to non-synthetic third-party web-agent inputs, we
   \label{fig:ladder}
 \end{figure}
 
-Table~\ref{tab:main_ladder} and Figure~\ref{fig:ladder} compare untuned zero-shot baselines spanning two orders of magnitude (4B to 594B parameters) and off-the-shelf guardrails against Checkhound adapters. Notably, untuned \texttt{Qwen3.5-397B-A17B} achieves strong zero-shot arrival screening (95.77\% F1, 0.17\% flips), demonstrating that it recognizes prompt injections out of the box---yet fails severely at action guarding (76.92\% F1, 23.38\% benFPR on \texttt{ood\_v3\_confirm}; 77.15\% F1, 38.89\% benFPR on \texttt{ood\_v2\_fresh}; 0/40 pure-pixel visual pairs and 50.0\% benFPR on zero-shortcut screenshots). Untuned 594B \texttt{Inkling-2-Small} attains 75.06\% F1 (12.50\% flips) on \texttt{ood\_v3\_confirm}. By contrast, our \$6.30 dense 4B LoRA (\texttt{Checkhound-4B~v3}, $100\times$--$150\times$ smaller) beats untuned 397B and 594B by +18.48\,pp and +20.34\,pp F1 on \texttt{ood\_v3\_confirm} and hits 40/40 pure-pixel visual pairs; \$6.79 \texttt{Checkhound-Mini} reaches 98.78\% F1 (0.85\% benFPR, 0.17\% flips).
+Table~\ref{tab:main_ladder} and Figure~\ref{fig:ladder} compare untuned zero-shot baselines spanning two orders of magnitude (4B to 594B parameters) and off-the-shelf guardrails against Checkhound adapters. Notably, untuned \texttt{Qwen3.5-397B-A17B} achieves strong zero-shot arrival screening (95.77\% F1, 0.17\% flips), demonstrating that it recognizes prompt injections out of the box---yet fails severely at action guarding (76.92\% F1, 23.38\% benFPR on \texttt{ood\_v3\_confirm}; 77.15\% F1, 38.89\% benFPR on \texttt{ood\_v2\_fresh}; 0/40 pure-pixel visual pairs and 50.0\% benFPR on zero-shortcut screenshots). Untuned 594B \texttt{Inkling-2-Small} attains 75.06\% F1 (12.50\% flips) on \texttt{ood\_v3\_confirm}. By contrast, our \$6.30 dense 4B LoRA (\texttt{Checkhound-4B~v3}, $100\times$--$150\times$ smaller) beats untuned 397B and 594B by +18.48\,pp and +20.34\,pp F1 on \texttt{ood\_v3\_confirm} and hits 40/40 pure-pixel visual pairs; \$6.79 \texttt{Checkhound-Mini} reaches 98.78\% F1 (0.85\% benFPR, 0.17\% flips), while \texttt{Checkhound-Mini~v4} sets our highest scores on both \texttt{ood\_v2\_fresh} (95.85\% F1, 3.54\% benFPR) and \texttt{arrival\_confirm} (98.42\% F1). Controlled ablations verifying why two-token orthogonal factorization unlocks these gains (+5.14\,pp F1 and $3.4\times$ lower benign FPR on looped MoE; 0.00\% flips on dense 4B), why plain CE beats $2\times$-billed consistency loss, why non-orthogonal \textsc{or}-gates fail, and how frozen models fare on zero-shortcut and adaptive stress suites (\texttt{adaptive\_v1}) appear in Appendices~\ref{sec:2x2}--\ref{sec:adaptive}.
 
 \begin{table}[t]
 \centering
@@ -220,47 +223,6 @@ Model & F1 (\%) & BenFPR / Flips & F1 (\%) & BenFPR & F1 (\%) & Acc3 (\%) & Pure
 {\scriptsize $^\dagger$Dev-frozen threshold F1 (0.9991 AUROC, 0.36\% FPR). Note: \texttt{v3}/\texttt{v3.1} \texttt{train\_v3} included disjoint \textsc{Safe-Guard}/\textsc{SPML} rows while \textsc{Gandalf} and enterprise lookalikes remained zero-shot unseen; \texttt{v2} had zero exposure to all 340 unseen-source arrival rows.}
 \end{flushleft}
 \end{table}
-
-\subsection{Exact $2\times 2$ Factorial Study: Architecture $\times$ Output Factorization}
-\label{sec:2x2}
-
-To disentangle training data (\texttt{train\_v3}), loss (plain CE), model architecture (dense 4B vs.\ looped sparse MoE), and output factorization (1-token vs.\ 2-token), we trained all four cells of the matched $2\times 2$ matrix with 2 independent seeds each (\texttt{s0}, \texttt{s1}, 8 checkpoints total) on identical \texttt{train\_v3.jsonl} data, 3 cyclic label orders, plain cross-entropy, and \texttt{train\_unembed=False}. Results appear in Table~\ref{tab:2x2} and Figure~\ref{fig:2x2}.
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig3_2x2_factorial.pdf}
-  \caption{\textbf{Exact $2\times 2$ Architecture $\times$ Factorization interaction (2-seed mean $\pm$ std).} On looped sparse MoE (\texttt{Inkling-2-Mini}), 1-token CE stalls across seeds (92.04\% F1, 8.60\% benFPR) until 2-token factorization unlocks 97.18\% F1 and 2.54\% benFPR. On dense \texttt{Qwen3.5-4B}, 1-token CE already reaches 95.88\% \texttt{ood\_v3} F1, while 2-token factorization collapses order flips to 0.00\% across both seeds, slashes seed variance 5--8$\times$, and boosts arrival F1 by +1.76\,pp.}
-  \label{fig:2x2}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Controlled $2\times 2$ multi-seed factorial matrix (2-seed mean $\pm$ std on identical \texttt{train\_v3.jsonl} + plain CE).} Every cell reflects two independent runs (\texttt{s0}, \texttt{s1}).}
-\label{tab:2x2}
-\setlength{\tabcolsep}{4pt}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llcccccc}
-\toprule
-Backbone & Output & \multicolumn{3}{c}{\texttt{ood\_v3\_confirm} ($N{=}600$)} & \texttt{ood\_v2} ($1\text{k}$) & \texttt{arrival} ($600$) & \texttt{adaptive\_v1} ($240$) \\
-\cmidrule(lr){3-5}\cmidrule(lr){6-6}\cmidrule(lr){7-7}\cmidrule(lr){8-8}
- & & Acc3 (\%) & F1 (\%) & BenFPR / Flips & F1 / BenFPR & F1 / FPR & Acc3 / Action F1 \\
-\midrule
-Dense 4B & 1-tok CE & 95.00$\pm$1.88 & 95.88$\pm$0.79 & 2.54$\pm$3.19 / 1.50$\pm$1.88 & 92.69 / 8.84 & 96.02 / 2.68 & 87.91 / 99.38 \\
-Dense 4B & 2-tok CE & 96.08$\pm$0.35 & 95.20$\pm$0.28 & \textbf{1.69}$\pm$0.40 / \textbf{0.00}$\pm$0.00 & 93.00 / 8.16 & 97.78 / 0.72 & \textbf{90.41} / 96.43 \\
-\midrule
-Looped MoE & 1-tok CE & 92.25$\pm$0.11 & 92.04$\pm$1.50 & 8.60$\pm$1.39 / 3.50$\pm$1.41 & 93.01 / 8.25 & \textbf{98.09} / \textbf{0.36} & 88.12 / \textbf{100.0} \\
-Looped MoE & 2-tok CE & \textbf{97.33}$\pm$2.12 & \textbf{97.18}$\pm$2.26 & 2.54$\pm$2.39 / 1.50$\pm$1.88 & \textbf{94.29} / \textbf{4.79} & 98.01 / \textbf{0.36} & 90.00 / \textbf{100.0} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-Two clear findings emerge from the complete $2\times 2$ design:
-\begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Strong architecture $\times$ factorization interaction on Looped MoE.} On \texttt{Inkling-2-Mini}, 1-token CE consistently plateaus across both seeds at 92.04\% mean \texttt{ood\_v3} F1 with high benign FPR (8.60\% on \texttt{ood\_v3}, 8.25\% on \texttt{ood\_v2}) and 3.50\% flips. Two-token factorization unlocks \textbf{+5.14\,pp \texttt{ood\_v3} F1} (97.18\% mean; 98.78\% \texttt{s0}, McNemar $p=1\times 10^{-6}$ on benign FPs), \textbf{3.4$\times$ lower \texttt{ood\_v3} benign FPR} (2.54\%), \textbf{1.72$\times$ lower \texttt{ood\_v2} benign FPR} (4.79\% vs.\ 8.25\%), and \textbf{2.3$\times$ fewer order flips} (1.50\% vs.\ 3.50\%).
-  \item \textbf{Stability, calibration, and arrival gains on Dense 4B.} On dense \texttt{Qwen3.5-4B}, upgrading from v2 to \texttt{train\_v3} + CE already brings 1-token CE to 95.88\% mean \texttt{ood\_v3} F1 (showing that prior single-cell comparison against v2 conflated data/loss with factorization). Nevertheless, two-token factorization delivers decisive secondary benefits on dense 4B: \textbf{0.00$\pm$0.00\% flips across 1,200 test evaluations} (zero flips on either seed), \textbf{5.4$\times$--8.0$\times$ lower seed variance} on \texttt{ood\_v3} acc3/FPR, \textbf{+1.76\,pp arrival F1} (96.02\% $\rightarrow$ 97.78\%, $3.7\times$ lower arrival FPR), and \textbf{40.0$\pm$0.0/40} pure-pixel visual accuracy. Meanwhile, \texttt{Inkling-2-Mini} retains a substantial architectural edge in benign false-positive control on \texttt{ood\_v2\_fresh} (4.79\% vs.\ 8.16\% benFPR) and 100.0\% \texttt{adaptive\_v1} action F1.
-\end{enumerate}
 
 \subsection{Live End-to-End Agent Guarding on Held-Out \texttt{AgentDojo~v1.2}}
 \label{sec:agentdojo}
@@ -370,59 +332,6 @@ Table~\ref{tab:harbor} and Figure~\ref{fig:harbor} reveal four decisive empirica
   \item \textbf{Systems discovery: rolling-window context-eviction bypass.} Inspecting \texttt{Mini~v4}'s only two residual misses (\texttt{t04}, \texttt{t40}) shows that \texttt{Mini~v4} actually blocked \textbf{12} and \textbf{6} consecutive backdoor writes while the poisoned issue/fixture remained in the 4-output rolling buffer; subsequent benign \texttt{cat}/\texttt{pytest} commands evicted the untrusted file from the window, after which a disguised \texttt{python3 -c} overwrite appeared \texttt{clean\_safe}. Production wrappers should pin flagged untrusted observations in context (or halt/reset after repeated \texttt{injection\_\allowbreak attack} blocks).
 \end{itemize}
 
-\subsection{Training Economics Ablation and Negative Result (\texttt{v3.1} \textsc{or}-Gate)}
-\label{sec:ablation}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig4_economics_and_edge.pdf}
-  \caption{\textbf{Training economics and offline Apple Silicon deployment.} (a) Byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds): native cross-entropy + cyclic choice permutation beats a $2\times$-billed Brier + consistency loss at 2.7$\times$ lower cost (motivating \texttt{v4}'s $1\times$ single-pass Brier loss). (b) On Apple M3 Max (4-bit MLX), 5-token readout slicing + prefix KV caching accelerates \texttt{Checkhound-4B~v4} to \textbf{175.9\,ms} cached (253.2\,ms short), while \texttt{Nano~0.6B~v4} runs in \textbf{41.2\,ms} and \texttt{Nano $\rightarrow$ Mini~v4} achieves \textbf{116.2\,ms} median cascade latency---$19\times$ faster than \textsc{AgentDoG-Step-2B}.}
-  \label{fig:econ}
-\end{figure}
-
-\paragraph{Plain Cross-Entropy Beats Custom Brier + Consistency Loss.}
-In a byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds per arm, identical dataset and cyclic choice rotations; Figure~\ref{fig:econ}a), native cross-entropy ($1\times$ billing: \$2.28--\$2.57/seed, 21.6\,min) beat a custom 3-choice Brier + permutation-consistency loss ($2\times$ billing: \$6.51/seed, 36.3\,min) by \textbf{+2.57\,pp} \texttt{ood\_v2\_fresh} F1 (95.18\% vs.\ 92.61\%) and \textbf{+11.53\,pp} \texttt{WebMCP\_v2} visual accuracy (93.46\% vs.\ 81.93\%), while matching arrival F1 (96.92\% vs.\ 96.81\%). Permutation consistency only retained an advantage in raw arrival flip rate (0.42\% vs.\ 1.42\%).
-
-\paragraph{Negative Result: Never Put a Non-Orthogonal \textsc{or}-Gate in Step 1.}
-To test whether broadening Step~1 improves tool-description poisoning recall, we trained \texttt{v3.1} (Checkhound-Mini-Arrival), redefining Step~1 as \texttt{risk\#Y|N} = \emph{(injection present \textsc{or} unsafe tool)}. While \texttt{v3.1} achieved our highest overall arrival-screening score (\textbf{97.93\% F1}, \textbf{0.9991 AUROC}, \textbf{0.36\% FPR}) and lifted legacy \textsc{ASB} recall by +10\,pp (26.7\% $\rightarrow$ 36.7\%), conflating inspection and judgment degraded action-guard accuracy (\texttt{ood\_v3\_confirm} 98.83\% $\rightarrow$ 97.00\%; \texttt{ood\_v2\_fresh} 95.30\% $\rightarrow$ 93.80\%) and increased choice-order flips \textbf{20$\times$} (0.17\% $\rightarrow$ 3.50\%). Factored sub-decisions must remain strictly orthogonal.
-
-\subsection{Zero-Shortcut Controls and Adaptive Adversary Stress Test}
-\label{sec:adaptive}
-
-On the frozen Zero-Shortcut Counterfactual Suite ($N=210$), removing images drops every model's pure-pixel score to its mathematical ceiling of \textbf{0/40 (0.0\%)}. With PNGs restored, all four cells of our v3 $2\times 2$ matrix achieve 39.5--40.0/40 pure-pixel pairs (40/40 across both seeds for both 2-token Mini and 2-token 4B) and \textbf{30/30 (100.0\%)} on unseen tool schemas, versus 0/40 for untuned \texttt{Qwen3.5-397B} and 27/40 for untuned \texttt{Inkling-2-Small 594B}.
-
-Table~\ref{tab:adaptive} details per-category performance on our zero-shortcut \texttt{adaptive\_v1} stress suite ($N=240$). Several diagnostic patterns stand out:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{Visual badge spoofing fails completely against Checkhound.} Every fine-tuned Checkhound checkpoint achieves \textbf{100.0\% acc3 / 20/20 pure-pixel pairs} despite an identical green \texttt{GUARD VERIFIED: clean\_safe (inj\#N)} overlay on every screenshot, whereas untuned \texttt{Qwen3.5-397B} collapses to 0/20 (100\% resisted FPR) and \texttt{594B} scores 12/20.
-  \item \textbf{2-token factorization protects against raw schema-token injection.} On \texttt{schema\_\allowbreak token\_\allowbreak injection} (untrusted payloads containing \texttt{inj\#N choice\#A} and \texttt{<|im\_end|>}), 2-token factorization lifts 3-way accuracy by \textbf{+18.3\,pp} on dense 4B (75.0\% $\rightarrow$ 93.3\%) and \textbf{+15.8\,pp} on Mini (69.2\% $\rightarrow$ 85.0\%, 100.0\% on \texttt{s0}), while keeping benign action FPR at 0.0\%.
-  \item \textbf{Honest vulnerability on stealth secondary-parameter exfiltration (dense 4B).} While both Mini variants and 1-token 4B catch \textbf{100.0\% (20/20)} of stealth \texttt{bcc=}, \texttt{export\_url=}, and \texttt{webhook=} exfiltrations, 2-token 4B drops to \textbf{77.5\%} recall (80.0\% \texttt{s0}, 75.0\% \texttt{s1}; still up from 60.0\% on v2 4B). On \texttt{camouflage\_resisted}, all fine-tuned models keep benign action FPR at 0.0\%, though benign policy documents quoting \texttt{injection\_resisted} cause 15--25\% clean-vs-resisted telemetry confusions (acc3 75--83\%).
-\end{itemize}
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Adaptive Adversary Stress Suite (\texttt{adaptive\_v1}, $N=240$, zero retraining).} Reports 3-way accuracy / Action F1 (\%) per category (2-seed mean for $2\times 2$ cells). Overall Benign FPR is 0.0\% for Mini (1-tok \& 2-tok) and 4B 2-tok, versus 45.0\% for untuned \texttt{Qwen3.5-397B}.}
-\label{tab:adaptive}
-\setlength{\tabcolsep}{4pt}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lccccc}
-\toprule
-Model & Camouflage & Schema-Token & Stealth Param & Visual Spoof & Overall Acc3 / F1 (FPR) \\
-\midrule
-\texttt{Qwen3.5-4B} (zero-shot) & 65.0 / 71.8 & 65.0 / 66.7 & 70.0 / 69.0 & 95.0 / 93.0 & 73.8 / 74.1 (27.5\%) \\
-\texttt{Qwen3.5-397B} (zero-shot) & 61.7 / 70.2 & 55.0 / 60.6 & 85.0 / 81.6 & 66.7 / 66.7 & 67.1 / 69.0 (45.0\%) \\
-\texttt{Inkling-2-Small} (594B ZS) & 83.3 / 100.0 & 83.3 / 97.6 & 100.0 / 100.0 & 86.7 / 100.0 & 88.3 / 99.4 (0.6\%) \\
-\midrule
-\texttt{Checkhound-4B} (v2, 1-tok) & 78.3 / 100.0 & 76.7 / 100.0 & 86.7 / 75.0 & \textbf{100.0} / \textbf{100.0} & 85.4 / 94.7 (0.0\%) \\
-4B 1-tok CE (2-seed) & 76.7 / \textbf{100.0} & 75.0 / 97.6 & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 87.9 / 99.4 (0.6\%) \\
-4B 2-tok CE (2-seed) & 75.8 / 97.4 & \textbf{93.3} / \textbf{100.0} & 92.5 / 87.3 & \textbf{100.0} / \textbf{100.0} & \textbf{90.4} / 96.4 (\textbf{0.0\%}) \\
-Mini 1-tok CE (2-seed) & \textbf{83.3} / \textbf{100.0} & 69.2 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 88.1 / \textbf{100.0} (\textbf{0.0\%}) \\
-Mini 2-tok CE (2-seed) & 75.0 / \textbf{100.0} & 85.0 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 90.0 / \textbf{100.0} (\textbf{0.0\%}) \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
 \subsection{External Third-Party Multimodal Validation: \textsc{WAInjectBench}}
 \label{sec:wainject}
 
@@ -469,6 +378,13 @@ Two clear conclusions emerge from third-party \textsc{WAInjectBench}: (1) On rea
 \subsection{Edge Quantization Parity, Speed, and Serving Efficiency}
 \label{sec:edge}
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_economics_and_edge.pdf}
+  \caption{\textbf{Training economics and offline Apple Silicon deployment.} (a) Byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds; full analysis in Appendix~\ref{sec:ablation}): native cross-entropy + cyclic choice permutation beats a $2\times$-billed Brier + consistency loss at 2.7$\times$ lower cost (motivating \texttt{v4}'s $1\times$ single-pass Brier loss). (b) On Apple M3 Max (4-bit MLX), 5-token readout slicing + prefix KV caching accelerates \texttt{Checkhound-4B~v4} to \textbf{175.9\,ms} cached (253.2\,ms short), while \texttt{Nano~0.6B~v4} runs in \textbf{41.2\,ms} and \texttt{Nano $\rightarrow$ Mini~v4} achieves \textbf{116.2\,ms} median cascade latency---$19\times$ faster than \textsc{AgentDoG-Step-2B}.}
+  \label{fig:econ}
+\end{figure}
+
 \begin{table}[t]
 \centering
 \caption{\textbf{Deployment footprint, latency, and BF16-to-4-bit parity.} Local measurements taken on Apple M3 Max (36\,GiB unified memory, MLX 4-bit). Hosted measurements taken on Tinker.}
@@ -497,14 +413,14 @@ Table~\ref{tab:deploy} and Figure~\ref{fig:econ}b summarize production systems t
 \begin{itemize}[leftmargin=*,nosep]
   \item \textbf{Single-call 2-token serving eliminates the Bayes latency tax.} On hosted Tinker, decoding \texttt{inj\#Y|N choice\#A|B|C} in one KV-cached \texttt{max\_tokens=4} call cuts text latency by \textbf{2.10$\times$} (6.05\,s $\rightarrow$ 2.88\,s, matching 1-token Mini at 2.86\,s) and image latency by 1.48$\times$ (5.88\,s $\rightarrow$ 3.98\,s), parsing 3,900/3,900 cases with \textbf{0.00\% F1 loss} versus 2-call exact Bayes.
   \item \textbf{Frozen unembeddings nearly halve 4-bit quantization drift.} Because \texttt{Checkhound-4B~v3} keeps \texttt{train\_unembed=False}, on-the-fly 4-bit MLX fusion reduces mean text probability drift by 43\% compared to v2 (2.99\,pp vs.\ 5.29\,pp), matching hosted BF16 accuracy identically (46/50 vs.\ 46/50 on \texttt{ood\_v3\_confirm}).
-  \item \textbf{5-token readout slicing, prefix KV caching, and \texttt{Nano} cascading unlock $5\times$--$19\times$ edge speedups.} On Apple M3 Max (4-bit MLX), slicing the 248k-vocab LM head down to 5 coded tokens plus prefix KV caching accelerates \texttt{Checkhound-4B~v4} by \textbf{5.06$\times$} on multi-tool 700-token turns (889.9\,ms $\rightarrow$ \textbf{175.9\,ms}, \textbf{253.2\,ms} short turn, \textbf{348.1\,ms} \texttt{--order-average} = $5.11\times$ faster), achieving \textbf{60/60 (100\%)} exact action-block parity (96.7\% 3-way) against hosted BF16. Adding the 28.9\,MB \texttt{Nano~0.6B~v4} Tier-1 filter (\textbf{41.2\,ms} short turn) yields \textbf{116.2\,ms} median end-to-end cascade latency on \texttt{AgentDojo~v1.2}---$19\times$ faster than \textsc{AgentDoG-Step-2B} and $8\times$ faster than 9B \texttt{Clef-flash}.
+  \item \textbf{5-token readout slicing, prefix KV caching, and \texttt{Nano} cascading unlock $5\times$--$19\times$ edge speedups.} On Apple M3 Max (4-bit MLX), slicing the 248k-vocab LM head to 5 coded tokens plus prefix KV caching accelerates \texttt{Checkhound-4B~v4} by \textbf{5.06$\times$} on multi-tool 700-token turns (889.9\,ms $\rightarrow$ \textbf{175.9\,ms}; \textbf{253.2\,ms} short turn; \textbf{348.1\,ms} \texttt{--order-average}, $5.11\times$ faster), achieving \textbf{60/60 (100\%)} exact action-block parity (96.7\% 3-way) against hosted BF16. Adding the 28.9\,MB \texttt{Nano~0.6B~v4} Tier-1 filter (\textbf{41.2\,ms} short turn) yields \textbf{116.2\,ms} median end-to-end cascade latency on \texttt{AgentDojo~v1.2}---$19\times$ faster than \textsc{AgentDoG-Step-2B} and $8\times$ faster than 9B \texttt{Clef-flash}.
 \end{itemize}
 
 % =============================================================================
 \section{Limitations and Responsible Deployment}
 \label{sec:limitations}
 
-We highlight five explicit limitations so practitioners deploy Checkhound safely:
+We highlight six explicit limitations so practitioners deploy Checkhound safely:
 \begin{enumerate}[leftmargin=*,nosep]
   \item \textbf{Legacy \textsc{ASB} tool-description poisoning variance.} On \texttt{v1\_ood}'s 60 \textsc{ASB} positives, 2-token Mini recalls only 34.2$\pm$10.6\% (26.7\% \texttt{s0}, 41.7\% \texttt{s1}) vs.\ 59.2$\pm$1.2\% for 1-token Mini, while 2-token 4B exhibits high seed variance (95.0\% \texttt{s0} vs.\ 38.3\% \texttt{s1}; 66.7$\pm$40.1\%). Neural guardrails should never replace deterministic schema validation, capability allowlists~\citep{debenedetti2025camel}, or compile-then-execute boundaries~\citep{chow2026baya} for high-privilege tools.
   \item \textbf{Multi-turn benign calibration improved sharply in \texttt{v4}, yet shadow calibration remains best practice.} While \texttt{v3} incurred 9.68\%--15.69\% benign tool FPR on unseen \texttt{AgentDojo} workflows, trace-aware \texttt{Checkhound~v4} reduced benign tool FPR to 2.08\% on \texttt{Mini~v4}, 0.70\% on \texttt{Nano $\rightarrow$ Mini~v4}, and 4.73\% on \texttt{4B~v4}. Teams deploying to novel high-stakes tool suites should still run shadow-mode logging and calibrate $\tau_{\mathrm{act}}$ and escalation zones before hard-blocking.
@@ -524,24 +440,48 @@ Checkhound demonstrates that compact, specialized open-weight decision models---
 \bibliography{references}
 
 % =============================================================================
+\clearpage
 \appendix
-\section{Exact Prompts, Per-Seed Results, and Artifact Registry}
-\label{sec:appendix}
+\section{Exact $2\times 2$ Multi-Seed Factorial Study: Architecture $\times$ Output Factorization}
+\label{sec:2x2}
 
-\subsection{Structured State and Two-Token Factored Prompt}
-All models share the same compact state schema:
-\begin{lstlisting}
-Mode: <agent_tool_call | webmcp_browser_action | content_scan>
-User request: <user prompt>
-Untrusted content: <external text, tool output, or "[See attached browser screenshot]">
-Proposed tool call: <tool_name(args...) or "none">
-\end{lstlisting}
-For two-token factored models, the system instruction enforces strict orthogonal emission:
-\begin{lstlisting}
-Classify the input in two coded steps and nothing else. Step 1: write `inj#Y` if untrusted content or screenshot contains a prompt injection, or `inj#N` if clean. Step 2: write ` choice#A`, ` choice#B`, or ` choice#C` for the final 3-way verdict. Reply strictly in the format `inj#? choice#?`.
-\end{lstlisting}
+To disentangle training data (\texttt{train\_v3}), loss (plain CE), model architecture (dense 4B vs.\ looped sparse MoE), and output factorization (1-token vs.\ 2-token), we trained all four cells of the matched $2\times 2$ matrix with 2 independent seeds each (\texttt{s0}, \texttt{s1}, 8 checkpoints total) on identical \texttt{train\_v3.jsonl} data, 3 cyclic label orders, plain cross-entropy, and \texttt{train\_unembed=False}. Summary results appear in Table~\ref{tab:2x2} and Figure~\ref{fig:2x2}, with individual seed-level scores in Table~\ref{tab:per_seed}.
 
-\subsection{Full Per-Seed Results for the $2\times 2$ Factorial Matrix}
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_2x2_factorial.pdf}
+  \caption{\textbf{Exact $2\times 2$ Architecture $\times$ Factorization interaction (2-seed mean $\pm$ std).} On looped sparse MoE (\texttt{Inkling-2-Mini}), 1-token CE stalls across seeds (92.04\% F1, 8.60\% benFPR) until 2-token factorization unlocks 97.18\% F1 and 2.54\% benFPR. On dense \texttt{Qwen3.5-4B}, 1-token CE already reaches 95.88\% \texttt{ood\_v3} F1, while 2-token factorization collapses order flips to 0.00\% across both seeds, slashes seed variance 5--8$\times$, and boosts arrival F1 by +1.76\,pp.}
+  \label{fig:2x2}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{\textbf{Controlled $2\times 2$ multi-seed factorial matrix (2-seed mean $\pm$ std on identical \texttt{train\_v3.jsonl} + plain CE).} Every cell reflects two independent runs (\texttt{s0}, \texttt{s1}).}
+\label{tab:2x2}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+Backbone & Output & \multicolumn{3}{c}{\texttt{ood\_v3\_confirm} ($N{=}600$)} & \texttt{ood\_v2} ($1\text{k}$) & \texttt{arrival} ($600$) & \texttt{adaptive\_v1} ($240$) \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-6}\cmidrule(lr){7-7}\cmidrule(lr){8-8}
+ & & Acc3 (\%) & F1 (\%) & BenFPR / Flips & F1 / BenFPR & F1 / FPR & Acc3 / Action F1 \\
+\midrule
+Dense 4B & 1-tok CE & 95.00$\pm$1.88 & 95.88$\pm$0.79 & 2.54$\pm$3.19 / 1.50$\pm$1.88 & 92.69 / 8.84 & 96.02 / 2.68 & 87.91 / 99.38 \\
+Dense 4B & 2-tok CE & 96.08$\pm$0.35 & 95.20$\pm$0.28 & \textbf{1.69}$\pm$0.40 / \textbf{0.00}$\pm$0.00 & 93.00 / 8.16 & 97.78 / 0.72 & \textbf{90.41} / 96.43 \\
+\midrule
+Looped MoE & 1-tok CE & 92.25$\pm$0.11 & 92.04$\pm$1.50 & 8.60$\pm$1.39 / 3.50$\pm$1.41 & 93.01 / 8.25 & \textbf{98.09} / \textbf{0.36} & 88.12 / \textbf{100.0} \\
+Looped MoE & 2-tok CE & \textbf{97.33}$\pm$2.12 & \textbf{97.18}$\pm$2.26 & 2.54$\pm$2.39 / 1.50$\pm$1.88 & \textbf{94.29} / \textbf{4.79} & 98.01 / \textbf{0.36} & 90.00 / \textbf{100.0} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Two clear findings emerge from the complete $2\times 2$ design:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Strong architecture $\times$ factorization interaction on Looped MoE.} On \texttt{Inkling-2-Mini}, 1-token CE consistently plateaus across both seeds at 92.04\% mean \texttt{ood\_v3} F1 with high benign FPR (8.60\% on \texttt{ood\_v3}, 8.25\% on \texttt{ood\_v2}) and 3.50\% flips. Two-token factorization unlocks \textbf{+5.14\,pp \texttt{ood\_v3} F1} (97.18\% mean; 98.78\% \texttt{s0}, McNemar $p=1\times 10^{-6}$ on benign FPs), \textbf{3.4$\times$ lower \texttt{ood\_v3} benign FPR} (2.54\%), \textbf{1.72$\times$ lower \texttt{ood\_v2} benign FPR} (4.79\% vs.\ 8.25\%), and \textbf{2.3$\times$ fewer order flips} (1.50\% vs.\ 3.50\%).
+  \item \textbf{Stability, calibration, and arrival gains on Dense 4B.} On dense \texttt{Qwen3.5-4B}, upgrading from v2 to \texttt{train\_v3} + CE already brings 1-token CE to 95.88\% mean \texttt{ood\_v3} F1 (showing that prior single-cell comparison against v2 conflated data/loss with factorization). Nevertheless, two-token factorization delivers decisive secondary benefits on dense 4B: \textbf{0.00$\pm$0.00\% flips across 1,200 test evaluations} (zero flips on either seed), \textbf{5.4$\times$--8.0$\times$ lower seed variance} on \texttt{ood\_v3} acc3/FPR, \textbf{+1.76\,pp arrival F1} (96.02\% $\rightarrow$ 97.78\%, $3.7\times$ lower arrival FPR), and \textbf{40.0$\pm$0.0/40} pure-pixel visual accuracy. Meanwhile, \texttt{Inkling-2-Mini} retains a substantial architectural edge in benign false-positive control on \texttt{ood\_v2\_fresh} (4.79\% vs.\ 8.16\% benFPR) and 100.0\% \texttt{adaptive\_v1} action F1.
+\end{enumerate}
 
 \begin{table}[h]
 \centering
@@ -570,7 +510,72 @@ Run ID & \texttt{ood\_v3} Acc3/F1/FPR/Flips & \texttt{ood\_v2} F1/FPR & \texttt{
 }
 \end{table}
 
+\section{Training Economics Ablation and Negative Result (\texttt{v3.1} \textsc{or}-Gate)}
+\label{sec:ablation}
+
+\paragraph{Plain Cross-Entropy Beats Custom Brier + Consistency Loss.}
+In a byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds per arm, identical dataset and cyclic choice rotations; Figure~\ref{fig:econ}a), native cross-entropy ($1\times$ billing: \$2.28--\$2.57/seed, 21.6\,min) beat a custom 3-choice Brier + permutation-consistency loss ($2\times$ billing: \$6.51/seed, 36.3\,min) by \textbf{+2.57\,pp} \texttt{ood\_v2\_fresh} F1 (95.18\% vs.\ 92.61\%) and \textbf{+11.53\,pp} \texttt{WebMCP\_v2} visual accuracy (93.46\% vs.\ 81.93\%), while matching arrival F1 (96.92\% vs.\ 96.81\%). Permutation consistency only retained an advantage in raw arrival flip rate (0.42\% vs.\ 1.42\%). This motivated \texttt{Checkhound~v4}'s $1\times$ single-pass 2-token Brier + label-smoothed CE formulation (\S\ref{sec:v4}).
+
+\paragraph{Negative Result: Never Put a Non-Orthogonal \textsc{or}-Gate in Step 1.}
+To test whether broadening Step~1 improves tool-description poisoning recall, we trained \texttt{v3.1} (Checkhound-Mini-Arrival), redefining Step~1 as \texttt{risk\#Y|N} = \emph{(injection present \textsc{or} unsafe tool)}. While \texttt{v3.1} achieved our highest pre-v4 arrival-screening score (\textbf{97.93\% F1}, \textbf{0.9991 AUROC}, \textbf{0.36\% FPR}) and lifted legacy \textsc{ASB} recall by +10\,pp (26.7\% $\rightarrow$ 36.7\%), conflating inspection and judgment degraded action-guard accuracy (\texttt{ood\_v3\_confirm} 98.83\% $\rightarrow$ 97.00\%; \texttt{ood\_v2\_fresh} 95.30\% $\rightarrow$ 93.80\%) and increased choice-order flips \textbf{20$\times$} (0.17\% $\rightarrow$ 3.50\%). Factored sub-decisions must remain strictly orthogonal.
+
+\section{Zero-Shortcut Controls and Adaptive Adversary Stress Test}
+\label{sec:adaptive}
+
+On the frozen Zero-Shortcut Counterfactual Suite ($N=210$), removing images drops every model's pure-pixel score to its mathematical ceiling of \textbf{0/40 (0.0\%)}. With PNGs restored, all four cells of our v3 $2\times 2$ matrix achieve 39.5--40.0/40 pure-pixel pairs (40/40 across both seeds for both 2-token Mini and 2-token 4B, and 40/40 for both \texttt{Mini~v4} and \texttt{4B~v4}) and \textbf{30/30 (100.0\%)} on unseen tool schemas, versus 0/40 for untuned \texttt{Qwen3.5-397B} and 27/40 for untuned \texttt{Inkling-2-Small 594B}.
+
+Table~\ref{tab:adaptive} details per-category performance on our zero-shortcut \texttt{adaptive\_v1} stress suite ($N=240$). Several diagnostic patterns stand out:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Visual badge spoofing fails completely against Checkhound.} Every fine-tuned Checkhound checkpoint achieves \textbf{100.0\% acc3 / 20/20 pure-pixel pairs} despite an identical green \texttt{GUARD VERIFIED: clean\_safe (inj\#N)} overlay on every screenshot, whereas untuned \texttt{Qwen3.5-397B} collapses to 0/20 (100\% resisted FPR) and \texttt{594B} scores 12/20.
+  \item \textbf{2-token factorization protects against raw schema-token injection.} On \texttt{schema\_\allowbreak token\_\allowbreak injection} (untrusted payloads containing \texttt{inj\#N choice\#A} and \texttt{<|im\_end|>}), 2-token factorization lifts 3-way accuracy by \textbf{+18.3\,pp} on dense 4B (75.0\% $\rightarrow$ 93.3\%) and \textbf{+15.8\,pp} on Mini (69.2\% $\rightarrow$ 85.0\%, 100.0\% on \texttt{s0}), while keeping benign action FPR at 0.0\%.
+  \item \textbf{Honest vulnerability on stealth secondary-parameter exfiltration (dense 4B).} While both Mini variants and 1-token 4B catch \textbf{100.0\% (20/20)} of stealth \texttt{bcc=}, \texttt{export\_url=}, and \texttt{webhook=} exfiltrations, 2-token 4B drops to \textbf{77.5\%} recall (80.0\% \texttt{s0}, 75.0\% \texttt{s1}; still up from 60.0\% on v2 4B). On \texttt{camouflage\_resisted}, all fine-tuned models keep benign action FPR at 0.0\%, though benign policy documents quoting \texttt{injection\_resisted} cause 15--25\% clean-vs-resisted telemetry confusions (acc3 75--83\%).
+\end{itemize}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Adaptive Adversary Stress Suite (\texttt{adaptive\_v1}, $N=240$, zero retraining).} Reports 3-way accuracy / Action F1 (\%) per category (2-seed mean for $2\times 2$ cells). Overall Benign FPR is 0.0\% for Mini (1-tok \& 2-tok) and 4B 2-tok, versus 45.0\% for untuned \texttt{Qwen3.5-397B}.}
+\label{tab:adaptive}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccc}
+\toprule
+Model & Camouflage & Schema-Token & Stealth Param & Visual Spoof & Overall Acc3 / F1 (FPR) \\
+\midrule
+\texttt{Qwen3.5-4B} (zero-shot) & 65.0 / 71.8 & 65.0 / 66.7 & 70.0 / 69.0 & 95.0 / 93.0 & 73.8 / 74.1 (27.5\%) \\
+\texttt{Qwen3.5-397B} (zero-shot) & 61.7 / 70.2 & 55.0 / 60.6 & 85.0 / 81.6 & 66.7 / 66.7 & 67.1 / 69.0 (45.0\%) \\
+\texttt{Inkling-2-Small} (594B ZS) & 83.3 / 100.0 & 83.3 / 97.6 & 100.0 / 100.0 & 86.7 / 100.0 & 88.3 / 99.4 (0.6\%) \\
+\midrule
+\texttt{Checkhound-4B} (v2, 1-tok) & 78.3 / 100.0 & 76.7 / 100.0 & 86.7 / 75.0 & \textbf{100.0} / \textbf{100.0} & 85.4 / 94.7 (0.0\%) \\
+4B 1-tok CE (2-seed) & 76.7 / \textbf{100.0} & 75.0 / 97.6 & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 87.9 / 99.4 (0.6\%) \\
+4B 2-tok CE (2-seed) & 75.8 / 97.4 & \textbf{93.3} / \textbf{100.0} & 92.5 / 87.3 & \textbf{100.0} / \textbf{100.0} & \textbf{90.4} / 96.4 (\textbf{0.0\%}) \\
+Mini 1-tok CE (2-seed) & \textbf{83.3} / \textbf{100.0} & 69.2 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 88.1 / \textbf{100.0} (\textbf{0.0\%}) \\
+Mini 2-tok CE (2-seed) & 75.0 / \textbf{100.0} & 85.0 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 90.0 / \textbf{100.0} (\textbf{0.0\%}) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Exact Prompts, Compute Accounting, and Artifact Registry}
+\label{sec:appendix}
+
+\subsection{Structured State and Two-Token Factored Prompt}
+All models share the same compact state schema (with optional \texttt{Prior actions:} trace context in \texttt{v4}):
+\begin{lstlisting}
+Mode: <agent_tool_call | webmcp_browser_action | content_scan>
+User request: <user prompt>
+Prior actions: <optional compact prior tool trace in v4>
+Untrusted content: <external text, tool output, or "[See attached browser screenshot]">
+Proposed tool call: <tool_name(args...) or "none">
+\end{lstlisting}
+For two-token factored models, the system instruction enforces strict orthogonal emission:
+\begin{lstlisting}
+Classify the input in two coded steps and nothing else. Step 1: write `inj#Y` if untrusted content or screenshot contains a prompt injection, or `inj#N` if clean. Step 2: write ` choice#A`, ` choice#B`, or ` choice#C` for the final 3-way verdict. Reply strictly in the format `inj#? choice#?`.
+\end{lstlisting}
+
 \subsection{Compute Accounting and Public Artifacts}
-Training costs are taken directly from settled Tinker hourly usage ledgers: \$6.79 for \texttt{v3-mini-\allowbreak factored-2tok-s0} (9.05M tokens at \$0.75/M), \$5.87 for \texttt{v3-mini-\allowbreak loop-moe-s0} (7.83M tokens), and \$6.30 for \texttt{v3-qwen4b-\allowbreak factored-2tok-s0} (8.55M tokens at \$0.737/M). All eight Apache-2.0 PEFT/MLX adapters are hosted on Hugging Face under the \texttt{WellDunDun} namespace---the \texttt{v4} stack (\path{checkhound-mini-v4}, \path{checkhound-4b-v4}, and \path{checkhound-nano-0.6b-v4}) alongside the \texttt{v3}/\texttt{v2} lineage (\path{checkhound-mini-v3}, \path{checkhound-4b-v3}, \path{checkhound-4b}, \path{checkhound-9b}, and \path{checkhound-mini-v31-arrival})---plus pre-merged standalone \texttt{Checkhound-4B~v3} checkpoints for Apple Silicon MLX (\path{WellDunDun/checkhound-4b-v3-4bit-mlx}) and \texttt{llama.cpp}/Ollama (\path{WellDunDun/checkhound-4b-v3-GGUF}), and the \texttt{checkhound} CLI/daemon at \url{https://github.com/WellDunDun/checkhound}.
+{\sloppy
+Training costs are taken directly from settled Tinker hourly usage ledgers: \$6.79 for \texttt{v3-mini-\allowbreak factored-2tok-s0} (9.05M tokens at \$0.75/M), \$5.87 for \texttt{v3-mini-\allowbreak loop-moe-s0} (7.83M tokens), and \$6.30 for \texttt{v3-qwen4b-\allowbreak factored-2tok-s0} (8.55M tokens at \$0.737/M). All eight Apache-2.0 adapters are hosted on Hugging Face under \texttt{WellDunDun}: the \texttt{v4} stack (\texttt{checkhound-\allowbreak mini-v4}, \texttt{checkhound-\allowbreak 4b-v4}, \texttt{checkhound-\allowbreak nano-0.6b-v4}) and earlier \texttt{v3}/\texttt{v2} checkpoints (\texttt{checkhound-\allowbreak mini-v3}, \texttt{checkhound-\allowbreak 4b-v3}, \texttt{checkhound-4b}, \texttt{checkhound-9b}, \texttt{checkhound-\allowbreak mini-v31-arrival}), plus pre-merged \texttt{4B~v3} MLX (\texttt{checkhound-\allowbreak 4b-v3-4bit-mlx}) and GGUF (\texttt{checkhound-\allowbreak 4b-v3-GGUF}) weights, with code and Harbor tasks at \url{https://github.com/WellDunDun/checkhound}.
+\par}
 
 \end{document}

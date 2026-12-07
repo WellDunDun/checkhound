@@ -23,7 +23,7 @@ tags:
 
 It is designed specifically as the **~41–116 ms local Tier-1 filter in a confidence-routed cascade** (`checkhound serve --backend cascade`), resolving clear benign and attack tool calls locally while escalating uncertain calls (`confidence < 0.97` or `p_attack >= 0.10`) to **`Checkhound-4B v4`** (100% offline Apple Silicon) or **`Checkhound-Mini v4`** (hosted flagship).
 
-- **21-Page Technical Report (PDF):** [`paper/checkhound_arxiv.pdf`](https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf)
+- **20-Page Technical Report (PDF):** [`paper/checkhound_arxiv.pdf`](https://github.com/WellDunDun/checkhound/blob/main/paper/checkhound_arxiv.pdf)
 - **Code, CLI, Hooks & Harbor Benchmark:** [`github.com/WellDunDun/checkhound`](https://github.com/WellDunDun/checkhound)
 
 ## Live Official AgentDojo v1.2 (`banking` + `slack`, `Qwen/Qwen3.5-9B`, 100% Held-Out)
