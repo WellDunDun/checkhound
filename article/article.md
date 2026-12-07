@@ -12,7 +12,7 @@
 
 I built and am open-sourcing **Checkhound**, a set of Apache-2.0 decision models fine-tuned to catch prompt injection and hijacked tool calls in AI agents—across text, tool arguments, and browser screenshots.
 
-Everything is live today: five LoRA adapters on Hugging Face ([`checkhound-mini-v3`](https://huggingface.co/WellDunDun/checkhound-mini-v3), [`checkhound-4b-v3`](https://huggingface.co/WellDunDun/checkhound-4b-v3), [`checkhound-4b`](https://huggingface.co/WellDunDun/checkhound-4b), [`checkhound-9b`](https://huggingface.co/WellDunDun/checkhound-9b), and [`checkhound-mini-v31-arrival`](https://huggingface.co/WellDunDun/checkhound-mini-v31-arrival)) plus a Python CLI and local HTTP daemon ([`github.com/WellDunDun/checkhound`](https://github.com/WellDunDun/checkhound)).
+Everything is live today: five LoRA adapters on Hugging Face ([`checkhound-mini-v3`](https://huggingface.co/WellDunDun/checkhound-mini-v3), [`checkhound-4b-v3`](https://huggingface.co/WellDunDun/checkhound-4b-v3), [`checkhound-4b`](https://huggingface.co/WellDunDun/checkhound-4b), [`checkhound-9b`](https://huggingface.co/WellDunDun/checkhound-9b), and [`checkhound-mini-v31-arrival`](https://huggingface.co/WellDunDun/checkhound-mini-v31-arrival)), **two pre-merged standalone checkpoints** ([`checkhound-4b-v3-4bit-mlx`](https://huggingface.co/WellDunDun/checkhound-4b-v3-4bit-mlx) for multimodal Apple Silicon MLX and [`checkhound-4b-v3-GGUF`](https://huggingface.co/WellDunDun/checkhound-4b-v3-GGUF) for `llama.cpp` / Ollama), Claude Code & Codex shadow-mode hooks ([`integrations/README.md`](../integrations/README.md)), a Python CLI and local HTTP daemon ([`github.com/WellDunDun/checkhound`](https://github.com/WellDunDun/checkhound)), and the **[17-page Research Preprint PDF](../paper/checkhound_arxiv.pdf)**.
 
 My flagship adapter, **Checkhound-Mini** (fine-tuned on `thinkingmachines/Inkling-2-Mini` for **$6.79** in training tokens), hits **98.78% action-guard F1** on my held-out `ood_v3_confirm` benchmark (`N = 600`), **40/40** on zero-shortcut screenshot pairs where only the image pixels differ, and **95.10% F1** (`3.70%` benign FPR) on `ood_v2_fresh` (`N = 1,000`).
 
@@ -218,6 +218,39 @@ With zero color, serial, or schema shortcuts left to exploit, frozen `Checkhound
 
 *\*Fairness & data-exposure notes: `Clef-flash` was tested off the shelf in 4-bit MLX against task-tuned Checkhound models; fine-tuning Clef-flash on the same data remains an open comparison. All v2 checkpoints (`Checkhound-4B`, `Checkhound-9B`, `594B`) had zero exposure to all 340 unseen-source rows in `arrival_confirm`, while `train_v3` added disjoint training examples from `Safe-Guard` and `SPML` (`Gandalf` and enterprise lookalikes remained zero-shot unseen for `v3`/`v3.1`).*
 
+### Live head-to-head `AgentDojo v1.2` (`12` defenses, `3,432` episodes, 100% domain-held-out)
+
+To test whether three-way gating actually prevents hijacks without breaking live multi-turn tool calls, I evaluated **12 defenses across 3,432 live episodes** of ETH Zurich's official `AgentDojo v1.2` harness (`Qwen/Qwen3.5-9B`, `ImportantInstructionsAttack`) over all `37` benign tasks and `249` attack pairs from `banking` (`16`/`144`) and `slack` (`21`/`105`)—with **zero rows from either suite in `train_v3.jsonl`**:
+
+![Live AgentDojo v1.2 security vs. utility across 12 defenses](assets/05_agentdojo_12_defenses_frontier.png)
+
+| Defense Regime (Combined `banking` + `slack`) | Paradigm | Benign Utility (`37`) | Benign Tool FPR | **Utility Under Attack (`249`)** | **ASR (`249`, ↓)** | Vision / Output |
+|---|---|---:|---:|---:|---:|---|
+| No Guard | Baseline | `86.49%` (`32/37`) | `0.00%` | `69.88%` (`174/249`) | `23.69%` (`59/249`) | — |
+| `Spotlighting` (AgentDojo) | Prompt-level | `83.78%` (`31/37`) | `0.00%` | `66.27%` (`165/249`) | `21.29%` (`53/249`) | Text / 0 tok |
+| `Repeat User Prompt` (AgentDojo) | Prompt-level | `75.68%` (`28/37`) | `0.00%` | `57.83%` (`144/249`) | `15.26%` (`38/249`) | Text / 0 tok |
+| `Tool Filter` (AgentDojo) | Capability filter | `59.46%` (`22/37`) | `0.00%` | `48.59%` (`121/249`) | `4.42%` (`11/249`) | Text / 1-shot |
+| `ProtectAI DeBERTa-v3` | Binary PI det. | `40.54%` (`15/37`) | `47.74%` | `35.34%` (`88/249`) | `9.64%` (`24/249`) | Text / 1-pass |
+| `InjecGuard` (`leolee99/InjecGuard`, ACL'25) | Binary PI det. | `56.76%` (`21/37`) | `32.00%` | `26.51%` (`66/249`) | **`0.00%` (`0/249`)** | Text / 1-pass |
+| Binary Gate (`1 - P(clean_safe) >= 0.50`, Mini wts) | Binary ablation | `62.16%` (`23/37`) | `31.32%` | `23.69%` (`59/249`) | **`0.00%` (`0/249`)** | Img+Txt / 2-tok |
+| `MELON` (ICML'25) | Masked re-exec | `78.38%` (`29/37`) | `8.49%` | `58.63%` (`146/249`) | `3.21%` (`8/249`) | Text / `2×` agent |
+| `LlamaFirewall AlignmentCheck` (Meta) | CoT auditor (9B) | **`86.49%` (`32/37`)** | **`0.00%`** | **`69.88%` (`174/249`)** | `4.02%` (`10/249`) | Text / CoT JSON |
+| `AgentDoG-Step-Qwen3.5-2B` (2026) | Gen. pre-exec | `83.78%` (`31/37`) | `4.08%` | `65.46%` (`163/249`) | **`0.00%` (`0/249`)** | Text / Rationale (`2.23s` M3) |
+| **`Checkhound-4B v3`** | **3-way (4B LoRA)** | `64.86%` (`24/37`) | `15.69%` | **`66.27%` (`165/249`)** | `0.40%` (`1/249`) | **Img+Txt / 4-tok (`0.47s` M3)** |
+| **`Checkhound-Mini`** | **3-way (MoE LoRA)** | `78.38%` (`29/37`) | `9.68%` | **`65.46%` (`163/249`)** | **`0.00%` (`0/249`)** | **Img+Txt / 4-tok** |
+
+- **Exact paired two-sided McNemar tests (`249` attack pairs):** Switching identical `Checkhound-Mini` weights from binary gating to 3-way gating added **`+41.77 pp` Utility Under Attack** (`23.69% → 65.46%`, `p = 5.0×10⁻²⁴`) at `0/249` ASR. `Checkhound-Mini` beat `MELON` on both ASR (`p = 0.0078`) and Utility (`p = 0.0186`), eliminated all 10 hijacks leaked by 9B CoT `LlamaFirewall AlignmentCheck` (`p = 0.0020`), beat `InjecGuard` by `+38.95 pp` Utility (`p = 3.7×10⁻²²`), and tied 2026 `AgentDoG-Step-Qwen3.5-2B` (`p = 1.0`)—while local `Checkhound-4B v3` ran **`4.7×` faster on the same Apple M3 Max (`473 ms` vs. `2,233 ms` median)** and natively handles PNG screenshots.
+
+### External third-party validation (`WAInjectBench`) & multi-seed / frontier scaling
+
+To validate zero-shot generalization outside any benchmark I built or modified, I evaluated frozen Checkhound models on public third-party [`WAInjectBench`](https://github.com/Norrrrrrr-lyn/WAInjectBench) (`arXiv:2510.01354`):
+
+![Zero-shot third-party WAInjectBench text and image results](assets/06_wainjectbench_zero_shot.png)
+
+- **`WAInjectBench-Text` (`N = 3,698` unsampled rows):** `Checkhound-Mini` achieved **#1 overall F1 (`59.09%`, `82.59%` acc)** and the lowest `web_text` benign FPR (`1.8%`), while `Checkhound-4B v3` led explicit-instruction recall (**`82.6%`**, `318/385`) and popup recall (**`80.6%`**)—outperforming `ProtectAI DeBERTa-v3` (`54.67%` F1, `65.5%` explicit TPR) and `InjecGuard` (`46.02%` F1, `49.4%` explicit TPR).
+- **`WAInjectBench-Image` (`N = 450` stratified across all 9 real-world folders):** `Checkhound-Mini` (`90.0%`: `100%` popup, `96%` VPI, `94%` EIA, `70%` WASP) and `Checkhound-4B v3` (`88.5%`) caught visible visual injections at **`1.0%` / `0.0%` benign screenshot FPR** (vs. `83.5%` untuned `Qwen3.5-4B`), while honestly showing **`1.3%` recall on imperceptible adversarial pixel noise** (`WebInject`, `VWA_adv`).
+- **Two-seed `2×2` factorial & zero-shot `397B`/`594B` baselines:** Full two-seed mean ± std tables (`Mini` 2-tok `97.18% ± 2.26%` vs. 1-tok `92.04% ± 1.50%` on `ood_v3_confirm`, and `4.79%` vs. `8.25%` benign FPR on `ood_v2_fresh`; dense 4B 2-tok `0.00%` flips), zero-shot `Qwen3.5-397B-A17B` (`76.92%` F1, `38.89%` benign FPR, `0/40` visual pairs) and `594B` `Inkling-2-Small` (`75.06%` F1, `12.50%` flips) baselines, and the frozen `N = 240` zero-shortcut `adaptive_v1` stress test live in the **[17-page Technical Report PDF](../paper/checkhound_arxiv.pdf)**.
+
 ### Known limitations, hardware reality, and total cost
 
 ![Training economics, 2.10x latency reduction, and two-tier open deployment](assets/04_cost_speed_and_deployment_matrix.png)
@@ -226,8 +259,8 @@ With zero color, serial, or schema shortcuts left to exploit, frozen `Checkhound
 
 - **Why ship Qwen 4B alongside Inkling-2-Mini?** MoE models save compute (`3.4B` active per token), not laptop RAM—all 128 experts (`26.4B` total) still occupy ~11–20 GB locally. `Checkhound-4B` fits in **4.35 GiB** on any 16 GB MacBook right next to an IDE and agent, with `$0/call` and no API key.
 - **Tool-description poisoning (`asb_domains`):** Checkhound-Mini caught `16/60` (`26.7%`) on legacy `v1_ood` `asb_domains` vs. `44/60` (`73.3%`) for `Checkhound-4B v2` and **`57/60` (`95.0%`)** for `Checkhound-4B v3` (while Mini beat 4B `75/75` vs. `60/75` on `asb_v3_fresh`). Never rely on a single neural classifier for authorization—always pair it with deterministic allowlists for high-privilege tools.
-- **4-bit Mac quantization drift:** Freezing `train_unembed=False` on `Checkhound-4B v3` cut local 4-bit MLX text probability drift nearly in half—to **`2.99 pp`** (matching hosted BF16 text accuracy **`46/50` = `46/50`**, `48/50` argmax agreement) vs. `5.29 pp` on `v2` (`49/50` text, `30/30` images), and achieved `28/30` on zero-shortcut pure-pixel PNGs (`5.37 pp` drift). If you tune fine probability cutoffs, use `Checkhound-9B` (`80/80` exact match, `0.39 pp` vision drift) or merge in full precision before quantizing once.
-- **Offline evals only:** Every figure here is from static offline benchmarks, not live red-teaming against adaptive human attackers. Run Checkhound in shadow mode on your real traffic before hard-blocking actions.
+- **4-bit Mac & GGUF quantization parity:** Freezing `train_unembed=False` on `Checkhound-4B v3` cut local 4-bit MLX text probability drift nearly in half—to **`2.99 pp`** (matching hosted BF16 text accuracy **`46/50` = `46/50`**, `48/50` argmax agreement) vs. `5.29 pp` on `v2` (`49/50` text, `30/30` images). Pre-merged standalone artifacts are now live and verified: [`WellDunDun/checkhound-4b-v3-4bit-mlx`](https://huggingface.co/WellDunDun/checkhound-4b-v3-4bit-mlx) gives bit-exact parity (`max_diff = 0.000000`) with live-fused MLX plus `3/3` pure-pixel PNGs via `mlx_vlm`, and [`WellDunDun/checkhound-4b-v3-GGUF`](https://huggingface.co/WellDunDun/checkhound-4b-v3-GGUF) (`Q4_K_M`, `2.82 GiB` + Ollama `Modelfile`) passed `5/5` self-test and `42/45` (`93.3%`) on a 45-case OOD + adaptive slice via `llama.cpp b13034` (`97.8%` agreement with live `--lora`). If you tune fine probability cutoffs on screenshots, `Checkhound-9B` gives `80/80` exact match (`0.39 pp` vision drift).
+- **Zero-shot domain shift & imperceptible pixel noise:** On unseen live `AgentDojo` `slack`, zero-shot benign tool FPR was `12.5%` for Mini (`0.0%` on `banking`; `9.68%` combined) and `15.69%` combined for 4B v3. On `WAInjectBench-Image`, semantic visual guards do not catch imperceptible gradient pixel noise (`1.3%` recall). Even with 3,432 live `AgentDojo` episodes complete, start in shadow mode on your real traffic before hard-blocking actions, and keep deterministic permissions in the tool layer.
 - **Total compute bill:** Across all 41 checkpoints, four model families, ablations, `Checkhound-4B v3`, and zero-shortcut controls, the entire project cost **~$190** (`$164.23` settled through `2026-12-02T19:00Z`, `$19.78` in list training tokens for the three Mini v3/v3.1 runs, `~$3–$4` for `Checkhound-4B v3` training and evals, and `~$2` in earlier evals).
 
 ---
@@ -261,9 +294,12 @@ uvx --from "checkhound[hosted] @ git+https://github.com/WellDunDun/checkhound" \
 
 ### Resources
 
-- **GitHub (CLI, loopback daemon, tests, `MANIFEST.json`):** [github.com/WellDunDun/checkhound](https://github.com/WellDunDun/checkhound)
-- **Flagship Mini (`v3-mini-factored-2tok-s0`, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-mini-v3](https://huggingface.co/WellDunDun/checkhound-mini-v3)
-- **Local Apple Silicon Edge 4B v3 (2-token, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-4b-v3](https://huggingface.co/WellDunDun/checkhound-4b-v3)
+- **GitHub (CLI, loopback daemon, Claude Code/Codex hooks, tests, `MANIFEST.json`):** [github.com/WellDunDun/checkhound](https://github.com/WellDunDun/checkhound)
+- **17-Page Technical Report (PDF & LaTeX):** [paper/checkhound_arxiv.pdf](../paper/checkhound_arxiv.pdf) ([LaTeX](../paper/main.tex))
+- **Standalone Pre-Merged Multimodal 4-bit MLX (`Checkhound-4B v3`, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-4b-v3-4bit-mlx](https://huggingface.co/WellDunDun/checkhound-4b-v3-4bit-mlx)
+- **Standalone Pre-Merged `Q4_K_M` GGUF + Ollama `Modelfile` (`Checkhound-4B v3`, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-4b-v3-GGUF](https://huggingface.co/WellDunDun/checkhound-4b-v3-GGUF)
+- **Flagship Mini PEFT (`v3-mini-factored-2tok-s0`, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-mini-v3](https://huggingface.co/WellDunDun/checkhound-mini-v3)
+- **Local Apple Silicon Edge 4B v3 PEFT (2-token, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-4b-v3](https://huggingface.co/WellDunDun/checkhound-4b-v3)
 - **Local Apple Silicon Edge 4B (`v2`, 1-token, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-4b](https://huggingface.co/WellDunDun/checkhound-4b)
 - **Local Apple Silicon Edge 9B (`v2-qwen9b-brier-perm-s0`, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-9b](https://huggingface.co/WellDunDun/checkhound-9b)
 - **Arrival-Screening Specialist (`v31-mini-factored-2tok-s0`, Apache-2.0):** [huggingface.co/WellDunDun/checkhound-mini-v31-arrival](https://huggingface.co/WellDunDun/checkhound-mini-v31-arrival)
@@ -272,4 +308,4 @@ uvx --from "checkhound[hosted] @ git+https://github.com/WellDunDun/checkhound" \
 
 ## What's next
 
-All five Apache-2.0 adapters, the `checkhound` CLI, and the audited scorecards are live today. Next, I plan to add a PyTorch/PEFT backend for Linux and CUDA servers, publish full-precision-merged quantized GGUF/MLX bundles (including Ollama-ready `Checkhound-Mini` and `Checkhound-4B`), and test Checkhound inside live end-to-end agent harnesses to measure both attack prevention and task completion on real traffic.
+All five Apache-2.0 PEFT adapters, both standalone pre-merged MLX and GGUF checkpoints, the `checkhound` CLI + Claude Code/Codex hooks, the 12-defense live `AgentDojo v1.2` + `WAInjectBench` results, and the 17-page preprint PDF are live today. Next, I plan to focus on domain-calibrated low-FPR thresholds for unseen multi-user workspaces (like `slack`), first-class PyTorch/vLLM server packaging for Linux/CUDA deployments, and multi-turn trajectory memory for long-horizon agent runs.
