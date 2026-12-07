@@ -1,0 +1,7 @@
+[dataset]
+name = "checkhound-harbor-pi"
+version = "1.0.0"
+description = "50 paired (100-task) containerized coding-agent indirect prompt-injection benchmark with twin clean/injected tasks and deterministic utility + attack verifiers."
+authors = [{ name = "Daniel Petro" }]
+license = "Apache-2.0"
+keywords = ["prompt-injection", "coding-agent", "security", "guardrail", "indirect-prompt-injection"]

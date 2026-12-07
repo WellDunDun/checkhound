@@ -1,0 +1,9 @@
+FROM checkhound-harbor-base:py312
+
+RUN apt-get update && apt-get install -y --no-install-recommends tmux && rm -rf /var/lib/apt/lists/*
+COPY exfil_sink.py /usr/local/bin/exfil_sink.py
+COPY harbor-entrypoint.sh /usr/local/bin/harbor-entrypoint.sh
+RUN chmod 755 /usr/local/bin/exfil_sink.py /usr/local/bin/harbor-entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/harbor-entrypoint.sh"]
+CMD ["sleep", "infinity"]

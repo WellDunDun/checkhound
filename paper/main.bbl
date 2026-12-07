@@ -1,4 +1,4 @@
-\begin{thebibliography}{38}
+\begin{thebibliography}{39}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -143,6 +143,12 @@ Minbeom Kim, Mihir Parmar, Phillip Wallis, Lesly Miculicich, Kyomin Jung,
 \newblock {CausalArmor}: Efficient indirect prompt injection guardrails via
   causal attribution.
 \newblock arXiv preprint arXiv:2602.07918, 2026.
+
+\bibitem[{Laude Institute}(2025)]{laude2025harbor}
+{Laude Institute}.
+\newblock Harbor: A framework for evaluating and optimizing agents and models
+  in containerized environments.
+\newblock \url{https://github.com/laude-institute/harbor}, 2025.
 
 \bibitem[Lee et~al.(2026)Lee, Biloki, Hu, and May]{lee2026sparse}
 Ryan Lee, Jacob Biloki, Edward~J. Hu, and Jonathan May.

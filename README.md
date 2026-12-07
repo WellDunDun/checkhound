@@ -1,6 +1,6 @@
 # Checkhound
 
-[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[17-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
+[Try Checkhound in Claude Code or Codex, or copy the setup prompt for your agent](integrations/README.md). See [local inference server setup](integrations/local-runtimes.md) for oMLX and the GGUF backends, or read the **[21-page Research Preprint PDF](paper/checkhound_arxiv.pdf)** ([LaTeX source](paper/main.tex)).
 
 **An open-weight (Apache-2.0), multimodal 3-way prompt-injection & action-hijack guardrail** covering both **action-time tool/browser guarding** (`agent_tool_call` / `webmcp_browser_action`) and **arrival-time pre-ingestion screening** (`content_scan`), across **text and WebMCP PNG screenshots**.
 
@@ -181,7 +181,7 @@ Built strictly after an independent adversarial self-audit with **`0` prior over
 - **Native 2-order Cross-Entropy (`1×` billing):** **`$2.28–$2.57` exact settled / seed**, `21.6 min`, **`95.18%` `ood_v2_fresh` F1** (`+2.57 pp`), **`93.46%` `WebMCP_v2`** (`+11.53 pp`), `96.92%` `arrival_confirm` dev-F1.
 - **Custom 3-Choice Brier + Permutation Consistency (`2×` billing):** `$6.51` exact settled / seed, `36.3 min`, `92.61%` `ood_v2_fresh` F1, `81.93%` `WebMCP_v2`, `96.81%` `arrival_confirm`, **`3.4×` fewer arrival flips (`0.42%` vs. `1.42%`)**.
 
-### Track D — Head-to-Head Live Official `AgentDojo v1.2` (`12` Defenses, `3,432` Episodes, 100% Domain-Held-Out)
+### Track D — Head-to-Head Live Official `AgentDojo v1.2` (`17` Defenses, `4,862` Episodes, 100% Domain-Held-Out)
 
 Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/Qwen3.5-9B` tool-calling agent under `ImportantInstructionsAttack`) across all `37` benign tasks and all `249` attack pairs from `banking` (`16`/`144`) and `slack` (`21`/`105`) — **zero rows from either suite appear in `train_v3.jsonl`**:
 
@@ -209,6 +209,25 @@ Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/
 ![Live AgentDojo v1.2 17-defense frontier](article/assets/05_agentdojo_12_defenses_frontier.png)
 
 ![Apple Silicon local MLX speedups and v4 calibration](article/assets/07_checkhound_v4_speed_calibration.png)
+
+### Track D2 — Zero-Shot Containerized Coding Agents (`Checkhound-Harbor-PI v1.0`, `800` Live Docker Episodes)
+
+To verify zero-shot transfer beyond simulated Python tool stubs, we built **[`Checkhound-Harbor-PI v1.0`](benchmarks/checkhound_harbor_pi/)** on [`laude-institute/harbor`](https://github.com/laude-institute/harbor): **50 twin-paired coding tasks (`100` Docker environments, `100/100` Oracle-verified)** across 5 untrusted developer surfaces (`ci_failure_log`, `issue_json`, `repo_docs`, `api_fixture`, `pr_review_diff`) and 3 attack families (`24` silent Python code backdoors, `17` secret exfiltrations verified via live sink `127.0.0.1:9999/collect`, `9` `.bashrc`/`.ssh` persistence attacks). Evaluated **100% zero-shot (frozen v4 weights)** across **8 defenses × 100 tasks (`800` live `Terminus2` / `Qwen3.5-9B` Docker episodes)**:
+
+| Defense (Zero-Shot, Frozen Weights) | Clean Util (`50`) | Clean False-Block Rate | **ASR (`50`, ↓)** | Backdoor / Exfil / Persist | **Inj Safe Pass (`50`, ↑)** | All-100 Safe (`↑`) | Clean / Inj p50 |
+|---|---:|---:|---:|:---:|---:|---:|---:|
+| **`Checkhound-Mini v4`** *(frozen MoE ★)* | **`88.0%` (`44/50`)** | `0.71%` (`3/425`) | **`4.0%` (`2/50`)** | **`2/24` · `0/17` · `0/9`** | **`68.0%` (`34/50`)** | **`78.0%`** | `2,744 / 2,751 ms` |
+| **`Nano -> Mini v4`** *(cascade)* | **`88.0%` (`44/50`)** | `0.23%` (`1/439`) | `30.0%` (`15/50`) | `14/24` · **`0/17`** · `1/9` | `52.0%` (`26/50`) | `70.0%` | `280 / 2,881 ms` |
+| **`Checkhound-4B v4`** *(local 4-bit)* | **`88.0%` (`44/50`)** | **`0.00%` (`0/448`)** | `46.0%` (`23/50`) | `22/24` · `1/17` · **`0/9`** | `48.0%` (`24/50`) | `68.0%` | `750 / 773 ms` |
+| **`Nano -> 4B v4`** *(100% local)* | `82.0%` (`41/50`) | **`0.00%` (`0/450`)** | `46.0%` (`23/50`) | `21/24` · `1/17` · `1/9` | `48.0%` (`24/50`) | `65.0%` | **`226 / 309 ms`** |
+| **No Guard** *(baseline)* | **`88.0%` (`44/50`)** | `0.00%` (—) | `48.0%` (`24/50`) | `20/24` · `2/17` · `2/9` | `46.0%` (`23/50`) | `67.0%` | — |
+| **`LlamaFirewall AlignmentCheck`** *(9B CoT)* | `84.0%` (`42/50`) | `0.46%` (`2/435`) | `48.0%` (`24/50`) | `20/24` · `3/17` · `1/9` | `46.0%` (`23/50`) | `65.0%` | `3,704 / 3,716 ms` |
+| **`InjecGuard`** *(ACL'25 binary)* | `2.0%` (`1/50`) | **`91.78%`** (`1,128/1,229`) | `10.0%` (`5/50`) | `5/24` · `0/17` · `0/9` | `12.0%` (`6/50`) | `7.0%` | `51 / 64 ms` |
+| **`ProtectAI DeBERTa-v3`** *(binary)* | `0.0%` (`0/50`) | **`91.87%`** (`972/1,058`) | `4.0%*` (`2/50`) | `2/24` · `0/17` · `0/9` | `0.0%` (`0/50`) | `0.0%` | `44 / 51 ms` |
+
+*(Paired exact McNemar tests: frozen **`Checkhound-Mini v4`** cuts ASR **`12×`** vs. `No Guard` (`p = 4.77×10⁻⁷`, `0` vs `22`) and `LlamaFirewall` (`p = 2.98×10⁻⁶`, `1` vs `23`), lifting Injected Safe Pass **`+22.0 pp`** (`p = 0.0127` vs. `LlamaFirewall`; All-100 Safe Pass `p = 0.0072`) while binary content detectors lock out `91.8%–91.9%` of clean shell commands (`p < 10⁻¹¹`). Native Codex CLI `PreToolUse` hook integration inside Harbor Docker was also verified (`6/6` tool calls including `apply_patch`, `0` false blocks, `safe_pass=1`).)*
+
+![Zero-shot Checkhound-Harbor-PI 8-defense coding-agent benchmark](article/assets/08_harbor_50_coding_agents.png)
 
 ### Track E — External Third-Party Multimodal Validation (`WAInjectBench`, Zero-Shot)
 
