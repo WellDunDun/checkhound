@@ -1,4 +1,4 @@
-\begin{thebibliography}{40}
+\begin{thebibliography}{42}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
@@ -17,6 +17,12 @@ Tri Cao, Bennett Lim, Yue Liu, Yuan Sui, Yuexin Li, Shumin Deng, Lin Lu, Nay
   Oo, Shuicheng Yan, and Bryan Hooi.
 \newblock {VPI-Bench}: Visual prompt injection attacks for computer-use agents.
 \newblock arXiv preprint arXiv:2506.02456, 2025.
+
+\bibitem[Chang(2026)]{chang2026hunch}
+Jonathan Chang.
+\newblock Hunch: Post-training calibrated zero-output decision models with
+  echo-symmetric prefills.
+\newblock \url{https://jonathanc.net/agents/hunch/}, 2026.
 
 \bibitem[Chao et~al.(2024)Chao, Debenedetti, Robey, Andriushchenko, Croce,
   Sehwag, Dobriban, Flammarion, Pappas, Tram{\`e}r, Hassani, and
@@ -230,6 +236,11 @@ Nikunj Saunshi, Nishanth Dikkala, Zhiyuan Li, Sanjiv Kumar, and Sashank~J.
   Reddi.
 \newblock Reasoning with latent thoughts: On the power of looped transformers.
 \newblock arXiv preprint arXiv:2502.17416, 2025.
+
+\bibitem[{Thinking Machines Lab}(2026)]{thinkingmachines2026inkling}
+{Thinking Machines Lab}.
+\newblock Inkling-2-mini: Looped sparse mixture-of-experts multimodal model.
+\newblock \url{https://huggingface.co/thinkingmachines/Inkling-2-Mini}, 2026.
 
 \bibitem[Wang et~al.(2026{\natexlab{a}})Wang, Zhang, Zhang, Zhang, Wang, Huang,
   Gao, Chen, and Lim]{wang2026icon}
