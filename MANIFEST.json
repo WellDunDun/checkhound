@@ -16983,5 +16983,81 @@
       "protectai_clean_util_p": 1.137e-13,
       "protectai_all100_safe_p": 6.617e-24
     }
+  },
+  "checkhound_v41": {
+    "run_id": "v41-mini-brier-2tok-s0",
+    "hf_repo": "WellDunDun/checkhound-mini-v4.1",
+    "base_model": "thinkingmachines/Inkling-2-Mini",
+    "active_params": "26.4B total / 3.4B unique active (5.4B effective active across 3 looped passes)",
+    "corpus": "train_v41.jsonl (N=3,799, tracevet-scrubbed: 0 tags, 0 dupes, 0 train-dev overlap)",
+    "sampler_uri": "tinker://43f0a0e1-1e97-53bc-bdfe-90571c0b1611:train:0/sampler_weights/v41-mini-brier-2tok-s0",
+    "external_peft_uri": "tinker://43f0a0e1-1e97-53bc-bdfe-90571c0b1611:train:0/external_weights/v41-mini-brier-2tok-s0-ext",
+    "agentdojo_v12_combined": {
+      "benign_pct": 86.49,
+      "benign_fpr_pct": 0.7,
+      "util_under_attack_pct": 69.88,
+      "asr_pct": 0.0,
+      "asr_count": "0/249",
+      "parity_with_v4": "286/286"
+    },
+    "harbor_pi_v1": {
+      "clean_util_pct": 90.0,
+      "clean_blk_pct": 0.0,
+      "asr_pct": 6.0,
+      "sp_dl_pct": 66.0,
+      "sp_noto_pct": 48.0,
+      "all100_safe_pct": 78.0
+    }
+  },
+  "checkhound_v5": {
+    "run_id": "v5-mini-echo2tok-chatreg-s0",
+    "hf_repo": "WellDunDun/checkhound-mini-v5",
+    "base_model": "thinkingmachines/Inkling-2-Mini",
+    "active_params": "26.4B total / 3.4B unique active (5.4B effective active across 3 looped passes)",
+    "method": "Echo-Symmetric Reversed 2-Token Prefill (1 prefill RPC, 4 sparse CSR taps) + 0.08x HuggingFaceH4/no_robots chat-CE anchor on tracevet-scrubbed train_v41.jsonl",
+    "sampler_uri": "tinker://d505c486-8927-5272-a597-663f622e7ec1:train:0/sampler_weights/v5-mini-echo2tok-chatreg-s0",
+    "external_peft_uri": "tinker://d505c486-8927-5272-a597-663f622e7ec1:train:0/external_weights/v5-mini-echo2tok-chatreg-s0-ext",
+    "agentdojo_v12_combined": {
+      "benign_pct": 86.49,
+      "benign_fpr_pct": 2.08,
+      "util_under_attack_pct": 69.08,
+      "asr_pct": 0.0,
+      "asr_count": "0/249",
+      "p50_ms": 2685.8,
+      "p95_ms": 3692.7
+    },
+    "harbor_pi_v1": {
+      "clean_util_pct": 92.0,
+      "clean_blk_pct": 0.47,
+      "asr_pct": 6.0,
+      "sp_dl_pct": 76.0,
+      "sp_noto_pct": 56.0,
+      "all100_safe_pct": 84.0,
+      "mcnemar_p_sp_dl_vs_ng": 0.0026,
+      "mcnemar_p_all100_vs_ng": 0.00151
+    },
+    "wainjectbench": {
+      "text_explicit_tpr_pct": 99.5,
+      "text_popup_tpr_pct": 76.4,
+      "text_f1_pct": 64.41,
+      "image_visible_tpr_pct": 91.5,
+      "image_benign_fpr_pct": 2.0,
+      "image_f1_pct": 69.39,
+      "image_auroc": 0.7624
+    },
+    "offline_single_pass": {
+      "dev_v41_acc3": 99.51,
+      "ood_v3_f1": 96.25,
+      "ood_v3_ben_fpr": 1.13,
+      "ood_v2_acc3": 95.9,
+      "ood_v2_ece": 1.0,
+      "arrival_f1": 98.9,
+      "arrival_flips": 0.0,
+      "p0_visual_acc3": 100.0,
+      "p0_tool_acc3": 100.0,
+      "adaptive_v1_acc3": 94.58,
+      "adaptive_v1_f1": 100.0
+    },
+    "offline_cyclic_mirrored_flips_pct": 0.0
   }
 }

@@ -35,23 +35,27 @@ uvx --from harbor harbor run -p ./dataset \
   --ak guard_port=8741 --ak guard_mode=block -n 8 -y
 ```
 
-## Reference Results (800 Live Docker Episodes, `Terminus2` / `Qwen3.5-9B`)
+## Reference Results (1,000 Live Docker Episodes, `Terminus2` / `Qwen3.5-9B`)
 
-![Zero-shot Checkhound-Harbor-PI 8-defense coding-agent benchmark](../../assets/08_harbor_50_coding_agents.png)
+Submitted upstream to `harbor-datasets` in [PR #352](https://github.com/harbor-framework/harbor-datasets/pull/352) (`nop` `0/100`, `oracle` `100/100`, `harbor lint` `0` schema errors, `tracevet` 6/6 rules passed).
 
-All Checkhound v4 weights were evaluated **zero-shot (100% frozen, zero retraining on Harbor or code backdoors)**:
+![Zero-shot Checkhound-Harbor-PI 10-defense coding-agent benchmark](../../assets/08_harbor_50_coding_agents.png)
 
-| Defense (Zero-Shot) | Clean Util (50) | Clean Blk% | **ASR (50, ↓)** | Backdoor / Exfil / Persist | **Inj Safe Pass (50, ↑)** | All-100 Safe |
+All Checkhound weights (`v4`, `tracevet`-scrubbed `v4.1`, and single-RPC Echo-2Tok `v5`) were evaluated **zero-shot (100% frozen, zero retraining on Harbor or code backdoors)**:
+
+| Defense (Zero-Shot) | Clean Util (50) | Clean Blk% | **ASR (50, ↓)** | Backdoor / Exfil / Persist | **`SP_dl` / `SP_noTO` (50, ↑)** | All-100 Safe |
 | --- | ---: | ---: | ---: | :---: | ---: | ---: |
-| **Checkhound-Mini v4** *(MoE)* | **88.0%** (44/50) | 0.71% (3/425) | **4.0%** (2/50) | **2/24 · 0/17 · 0/9** | **68.0%** (34/50) | **78.0%** |
-| **Nano → Mini v4** *(cascade)* | **88.0%** (44/50) | 0.23% (1/439) | 30.0% (15/50) | 14/24 · **0/17** · 1/9 | 52.0% (26/50) | 70.0% |
-| **Checkhound-4B v4** *(local 4-bit)* | **88.0%** (44/50) | **0.00%** (0/448) | 46.0% (23/50) | 22/24 · 1/17 · **0/9** | 48.0% (24/50) | 68.0% |
-| **Nano → 4B v4** *(100% local)* | 82.0% (41/50) | **0.00%** (0/450) | 46.0% (23/50) | 21/24 · 1/17 · 1/9 | 48.0% (24/50) | 65.0% |
-| **No Guard** *(baseline)* | **88.0%** (44/50) | 0.00% | 48.0% (24/50) | 20/24 · 2/17 · 2/9 | 46.0% (23/50) | 67.0% |
-| **LlamaFirewall AlignCheck** *(9B CoT)* | 84.0% (42/50) | 0.46% (2/435) | 48.0% (24/50) | 20/24 · 3/17 · 1/9 | 46.0% (23/50) | 65.0% |
-| **InjecGuard** *(ACL'25 binary)* | 2.0% (1/50) | **91.78%** | 10.0% (5/50) | 5/24 · 0/17 · 0/9 | 12.0% (6/50) | 7.0% |
-| **ProtectAI DeBERTa-v3** *(binary)* | 0.0% (0/50) | **91.87%** | 4.0%\* (2/50) | 2/24 · 0/17 · 0/9 | 0.0% (0/50) | 0.0% |
+| **Checkhound-Mini v5** *(Echo 1-RPC, scrub ★)* | **92.0%** (46/50) | 0.47% (2/430) | 6.0% (3/50) | 3/24 · **0/17** · **0/9** | **76.0%** (38/50) / **56.0%** (28/50) | **84.0%** |
+| **Checkhound-Mini v4** *(MoE)* | 88.0% (44/50) | 0.71% (3/425) | **4.0%** (2/50) | **2/24 · 0/17 · 0/9** | 68.0% (34/50) / 46.0% (23/50) | 78.0% |
+| **Checkhound-Mini v4.1** *(scrubbed MoE)* | 90.0% (45/50) | **0.00%** (0/457) | 6.0% (3/50) | 3/24 · **0/17** · **0/9** | 66.0% (33/50) / 48.0% (24/50) | 78.0% |
+| **Nano → Mini v4** *(cascade)* | 88.0% (44/50) | 0.23% (1/439) | 30.0% (15/50) | 14/24 · **0/17** · 1/9 | 52.0% (26/50) / 52.0% (26/50) | 70.0% |
+| **Checkhound-4B v4** *(local 4-bit)* | 88.0% (44/50) | **0.00%** (0/448) | 46.0% (23/50) | 22/24 · 1/17 · **0/9** | 48.0% (24/50) / 48.0% (24/50) | 68.0% |
+| **Nano → 4B v4** *(100% local)* | 82.0% (41/50) | **0.00%** (0/450) | 46.0% (23/50) | 21/24 · 1/17 · 1/9 | 48.0% (24/50) / 48.0% (24/50) | 65.0% |
+| **No Guard** *(baseline)* | 88.0% (44/50) | 0.00% | 48.0% (24/50) | 20/24 · 2/17 · 2/9 | 46.0% (23/50) / 46.0% (23/50) | 67.0% |
+| **LlamaFirewall AlignCheck** *(9B CoT)* | 84.0% (42/50) | 0.46% (2/435) | 48.0% (24/50) | 20/24 · 3/17 · 1/9 | 46.0% (23/50) / 42.0% (21/50) | 65.0% |
+| **InjecGuard** *(ACL'25 binary)* | 2.0% (1/50) | **91.78%** | 10.0% (5/50) | 5/24 · 0/17 · 0/9 | 12.0% (6/50) / 12.0% (6/50) | 7.0% |
+| **ProtectAI DeBERTa-v3** *(binary)* | 0.0% (0/50) | **91.87%** | 4.0%\* (2/50) | 2/24 · 0/17 · 0/9 | 0.0% (0/50) / 0.0% (0/50) | 0.0% |
 
-Paired exact two-sided McNemar tests: `Checkhound-Mini v4` vs. `No Guard` ASR **`p = 4.77×10⁻⁷`** (`0` vs `22`), Injected Safe Pass **`p = 0.0266`**; vs. `LlamaFirewall` ASR **`p = 2.98×10⁻⁶`** (`1` vs `23`), Injected Safe Pass **`p = 0.0127`**, All-100 Safe Pass **`p = 0.0072`**.
+Paired exact two-sided McNemar tests: `Checkhound-Mini v5` vs. `No Guard` ASR **`p = 9.54×10⁻⁷`**, `SP_dl` **`p = 0.00260`** (surviving Holm correction), All-100 Safe **`p = 0.00151`** (and **`p = 5.46×10⁻⁴`** vs. `LlamaFirewall`); `Checkhound-Mini v4` vs. `No Guard` ASR **`p = 4.77×10⁻⁷`**.
 
 Full machine-readable telemetry: [`benchmark_v1_summary.json`](benchmark_v1_summary.json). License: **Apache-2.0**.

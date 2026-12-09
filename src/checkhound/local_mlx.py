@@ -292,7 +292,7 @@ class LocalMLXPromptInjectionGuard:
         adapter_format = self.plan.get("adapter_format") or MODEL_SPECS[model_key].get("adapter_format", "peft_fuse")
         if multimodal and adapter_format == "mlx_lora":
             raise ValueError(
-                f"Local model `{model_key}` is text-only; use `qwen4b-v4` or hosted `flagship-v4` for screenshot inputs."
+                f"Local model `{model_key}` is text-only; use `qwen4b-v4` or hosted `flagship` for screenshot inputs."
             )
         mx.set_cache_limit(128 * 1024**2)
 

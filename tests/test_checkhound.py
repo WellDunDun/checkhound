@@ -33,6 +33,8 @@ def test_version_and_model_registry() -> None:
     assert __version__ == "0.4.0"
     assert set(MODEL_REGISTRY) == {
         "checkhound-mini",
+        "checkhound-mini-v4.1",
+        "checkhound-mini-v4",
         "checkhound-mini-v3",
         "checkhound-mini-arrival",
         "checkhound-4b-v4",
@@ -120,9 +122,22 @@ def test_factored_2tok_prompt_format() -> None:
 
 def test_hosted_variants_prefixes() -> None:
     assert VARIANTS["flagship"]["step1_prefix"] == "inj#"
+    assert VARIANTS["flagship"]["protocol"] == "echo_2tok"
+    assert VARIANTS["flagship-v5"]["protocol"] == "echo_2tok"
+    assert VARIANTS["flagship-v4.1"]["step1_prefix"] == "inj#"
     assert VARIANTS["flagship-v4"]["step1_prefix"] == "inj#"
     assert VARIANTS["flagship-v3"]["step1_prefix"] == "inj#"
     assert VARIANTS["arrival"]["step1_prefix"] == "risk#"
+
+
+def test_echo2tok_csr_taps_spec() -> None:
+    from checkhound.mini import build_csr_taps_5_spec
+
+    spec = build_csr_taps_5_spec(10, [2, 4, 7, 9], [56, 45, 32, 33, 34])
+    assert spec["shape"] == [10, 5]
+    assert spec["sparse_crow_indices"] == [0, 0, 0, 5, 5, 10, 10, 10, 15, 15, 20]
+    assert len(spec["data"]) == 20
+    assert spec["sparse_col_indices"] == [0, 1, 2, 3, 4] * 4
 
 
 def test_cli_models_and_help(capsys: pytest.CaptureFixture[str]) -> None:

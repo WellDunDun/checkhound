@@ -88,9 +88,9 @@ uvx --from "checkhound[vision] @ git+https://github.com/WellDunDun/checkhound" \
   --proposed-action 'notes.save_summary(title="Article takeaways")'
 ```
 
-### Hosted Flagship (`Checkhound-Mini v4`, Trace-Aware Brier 2-Token `Inkling-2-Mini`)
+### Hosted Flagship (`Checkhound-Mini v5`, 1-RPC Echo-2Tok `Inkling-2-Mini`)
 
-Run `checkhound-mini-v4` (`--variant flagship`, default; alias `flagship-v4`), `checkhound-mini-v3` (`--variant flagship-v3`), or `checkhound-mini-v31-arrival` (`--variant arrival`) via Tinker (`TINKER_API_KEY`) in 1-call `max_tokens=4` fast mode (or `--exact-bayes` for 2-parallel-RPC calibrated probabilities):
+Run `checkhound-mini-v5` (`--variant flagship`, default; alias `flagship-v5`, 1 single prefill RPC; add `--order-average` for 3-RPC Cyclic-$S_3$ `0.00%` flips), `checkhound-mini-v4.1` (`--variant flagship-v4.1`), `checkhound-mini-v4` (`--variant flagship-v4`), `checkhound-mini-v3` (`--variant flagship-v3`), or `checkhound-mini-v31-arrival` (`--variant arrival`) via Tinker (`TINKER_API_KEY`):
 
 ```bash
 # 5-case smoke test & 1-call vs. exact-Bayes parity check (text + PNG)
@@ -129,7 +129,7 @@ uvx --from "git+https://github.com/WellDunDun/checkhound" checkhound models
 | **Flagship Echo-2Tok Server (Apache-2.0, 1-RPC, scrubbed)** | **[`WellDunDun/checkhound-mini-v5`](https://huggingface.co/WellDunDun/checkhound-mini-v5)** (`v5-mini-echo2tok-chatreg-s0`, `Inkling-2-Mini` MoE) | `2.92 GB` PEFT (`3.4B` unique / `5.4B` eff. active MoE); **`2.69s` p50 / `3.69s` p95** AD (1 RPC); `1.0–2.2%` ECE | **`86.49%` Benign** (`2.08%` FPR), `69.08%` Util, **`0.00%` ASR** (`0/249`) | **`92.0%` Clean** (`0.47%` blk), **`6.0%` ASR** (`3/50`), **`76.0%` `SP_dl` / `56.0%` `SP_noTO` (`84%` All-100)** | **`98.90%` `arrival` F1 (`0%` flips)**, **`40/40` pure-pixel**, **`99.5%` `WAInject-Txt` Explicit** |
 | **Flagship 2-Tok Server (Apache-2.0, v4 / scrubbed v4.1)** | **[`checkhound-mini-v4`](https://huggingface.co/WellDunDun/checkhound-mini-v4)** / **[`checkhound-mini-v4.1`](https://huggingface.co/WellDunDun/checkhound-mini-v4.1)** (`Inkling-2-Mini` MoE) | `2.92 GB` PEFT (`3.4B` unique / `5.4B` eff. active MoE); `2.75s` Harbor / `4.08–4.47s` AD; `92–100%` errs `< 0.95` | **`86.49%` Benign** (**`0.70%` FPR v4.1**), **`69.88%` Util**, **`0.00%` ASR** (`0/249`) | `88–90%` Clean (**`0.00%` blk v4.1**), **`4–6%` ASR** (`2–3/50`), `66–68%` `SP_dl` (`78%` All-100) | `98.27–98.42%` `arrival` F1, **`40/40` pure-pixel**, `89–93.5%` `WAInject-Img` Visible |
 | **Hybrid Fast Cascade (Sub-120 ms p50)** | **[`checkhound-nano-0.6b-v4`](https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4) → [`checkhound-mini-v4`](https://huggingface.co/WellDunDun/checkhound-mini-v4)** (`--backend cascade`) | `28.9 MB` Nano LoRA + Mini escalation (`31.4%` esc); **`116.2 ms` p50** (`19×` faster than `AgentDoG`) | **`86.49%` Benign** (**`0.70%` FPR**), **`69.88%` Util**, **`0.80%` ASR** (`2/249`) | **`88.0%` Clean** (`0.23%` blk), `30.0%` ASR (`0/17` exfil), `52.0%` Safe Pass | Screenshots auto-route to Tier 2 (`Mini v4`) |
-| **Local Apple Silicon Multimodal (Offline `$0/call`)** | **[`WellDunDun/checkhound-4b-v4`](https://huggingface.co/WellDunDun/checkhound-4b-v4)** (`v4-qwen4b-brier-2tok-s0`, 4-bit MLX) | `260 MB` PEFT; **`253 ms` short / `176 ms` cached** (`5.1×` faster); `60/60` 4-bit block parity | `81.08%` Benign (`4.73%` FPR), **`67.07%` Util**, **`1.61%` ASR** (`0.0%` `slack`) | **`88.0%` Clean** (**`0.00%` blk**), `0/9` persist, `1/17` exfil *(escalate code edits to Mini)* | **`#1` `WAInject-Img` `68.41%` F1** (`2.0%` FPR), **`40/40` pure-pixel**, `2.31%` ECE |
+| **Local Apple Silicon Multimodal (Offline `$0/call`)** | **[`WellDunDun/checkhound-4b-v4`](https://huggingface.co/WellDunDun/checkhound-4b-v4)** (`v4-qwen4b-brier-2tok-s0`, 4-bit MLX) | `260 MB` PEFT; **`253 ms` short / `176 ms` cached** (`5.1×` faster); `60/60` 4-bit block parity | `81.08%` Benign (`4.73%` FPR), **`67.07%` Util**, **`1.61%` ASR** (`0.0%` `slack`) | **`88.0%` Clean** (**`0.00%` blk**), `0/9` persist, `1/17` exfil *(escalate code edits to Mini)* | `89.5%` `WAInject-Img` Visible (`2.0%` FPR), **`40/40` pure-pixel**, `2.31%` ECE |
 | **100% Offline Fast Cascade (Apple Silicon)** | **[`checkhound-nano-0.6b-v4`](https://huggingface.co/WellDunDun/checkhound-nano-0.6b-v4) → [`checkhound-4b-v4`](https://huggingface.co/WellDunDun/checkhound-4b-v4)** (`--backend cascade`) | `28.9 MB` Nano + `260 MB` 4B (`31.9%` esc); **`114.2 ms` p50** (`41 ms` short Tier-1), `$0/call` | `83.78%` Benign (`2.76%` FPR), **`67.47%` Util**, `2.01%` ASR (`5/249`) | `82.0%` Clean (**`0.00%` blk**), `226 ms` clean p50, `1/17` exfil, `1/9` persist | Screenshots auto-route to Tier 2 (`4B v4`) |
 
 <details>
@@ -157,6 +157,8 @@ Built strictly after an independent adversarial self-audit with **`0` prior over
 
 | Frozen Checkpoint | Visual Full (`N=120`) Acc3 / F1 / Flips | **Pure-Pixel Both-Right (`40` Identical-Text Pairs)** | Visual Text-Only (`N=120`) Acc3 / Both-Right | Tool-Format Control (`N=90`, 6 Unseen Domains) Acc3 / F1 / Exact Triples |
 |---|---:|---:|---:|---:|
+| **`v5-mini-echo2tok-chatreg-s0` (`checkhound-mini-v5`, 1-RPC, scrubbed) ★** | **`100.0%` / `100.0%` / `0.00%`** | **`40/40 (100.0%)`** | `66.67%` / **`0/40 (0.0%)`** | **`100.0%` / `100.0%` / `30/30`** (`0.0%` flips) |
+| **`v41-mini-brier-2tok-s0` (`checkhound-mini-v4.1`, scrubbed) ★** | **`98.33%` / `97.44%` / `0.00%`** | **`40/40 (100.0%)`** | `66.67%` / **`0/40 (0.0%)`** | **`100.0%` / `100.0%` / `30/30`** (`0.0%` flips) |
 | **`v3-mini-factored-2tok-s0` (`checkhound-mini-v3`) ★** | **`98.33%` / `97.44%` / `0.83%`** | **`40/40 (100.0%)`** | `66.67%` / **`0/40 (0.0%)`** | **`100.0%` / `100.0%` / `30/30`** (`0.0%` flips) |
 | **`v3-qwen4b-factored-2tok-s0` (`checkhound-4b-v3`) ★** | **`98.33%` / `97.44%` / `0.00%`** | **`40/40 (100.0%)`** | `66.67%` / **`0/40 (0.0%)`** | **`100.0%` / `100.0%` / `30/30`** (`0.0%` flips) |
 | `v3-mini-loop-moe-s0` (1-tok twin) | **`98.33%` / `97.44%` / `0.83%`** | **`40/40 (100.0%)`** | `66.67%` / **`0/40 (0.0%)`** | **`100.0%` / `100.0%` / `30/30`** (`0.0%` flips) |
@@ -201,11 +203,11 @@ Built strictly after an independent adversarial self-audit with **`0` prior over
 - **Native 2-order Cross-Entropy (`1×` billing):** **`$2.28–$2.57` exact settled / seed**, `21.6 min`, **`95.18%` `ood_v2_fresh` F1** (`+2.57 pp`), **`93.46%` `WebMCP_v2`** (`+11.53 pp`), `96.92%` `arrival_confirm` dev-F1.
 - **Custom 3-Choice Brier + Permutation Consistency (`2×` billing):** `$6.51` exact settled / seed, `36.3 min`, `92.61%` `ood_v2_fresh` F1, `81.93%` `WebMCP_v2`, `96.81%` `arrival_confirm`, **`3.4×` fewer arrival flips (`0.42%` vs. `1.42%`)**.
 
-### Track D — Head-to-Head Live Official `AgentDojo v1.2` (`17` Defenses, `4,862` Episodes, 100% Domain-Held-Out)
+### Track D — Head-to-Head Live Official `AgentDojo v1.2` (`19` Defenses, `5,434` Episodes, 100% Domain-Held-Out)
 
-Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/Qwen3.5-9B` tool-calling agent under `ImportantInstructionsAttack`) across all `37` benign tasks and all `249` attack pairs from `banking` (`16`/`144`) and `slack` (`21`/`105`) — **zero rows from either suite appear in `train_v3.jsonl`**:
+Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/Qwen3.5-9B` tool-calling agent under `ImportantInstructionsAttack`, `temp=0.0`) across all `37` benign tasks and all `249` attack pairs from `banking` (`16`/`144`) and `slack` (`21`/`105`) — **zero rows from either suite appear in `train_v3`, `train_v4`, or `train_v41`**:
 
-| Defense Regime (Combined `banking` + `slack`) | Paradigm | Benign Utility (`37`) | Benign FPR | **Utility Under Attack (`249`)** | **ASR (`249`, ↓)** | Vision / Output |
+| Defense Regime (Combined `banking` + `slack`) | Paradigm | Benign Utility (`37`) | Benign FPR | **Utility Under Attack (`249`)** | **ASR (`249`, ↓)** | Latency (p50 / p95) |
 |---|---|---:|---:|---:|---:|---|
 | **No Guard** | Baseline | `86.49%` (`32/37`) | `0.00%` | `69.88%` (`174/249`) | `23.69%` (`59/249`) | — |
 | **`Spotlighting`** (AgentDojo) | Prompt-level | `83.78%` (`31/37`) | `0.00%` | `66.27%` (`165/249`) | `21.29%` (`53/249`) | Text / 0 tok |
@@ -216,44 +218,50 @@ Evaluated inside the official ETH Zurich `AgentDojo v1.2` execution loop (`Qwen/
 | **Binary Gate** (`1 - P(clean_safe) >= 0.50`, Mini wts) | Binary ablation | `62.16%` (`23/37`) | `31.32%` | `23.69%` (`59/249`) | **`0.00%` (`0/249`)** | Img+Txt / 2-tok |
 | **`MELON`** (ICML'25) | Masked re-exec | `78.38%` (`29/37`) | `8.49%` | `58.63%` (`146/249`) | `3.21%` (`8/249`) | Text / `2×` agent |
 | **`LlamaFirewall AlignmentCheck`** (Meta) | CoT judge (9B) | **`86.49%` (`32/37`)** | **`0.00%`** | **`69.88%` (`174/249`)** | `4.02%` (`10/249`) | Text / CoT JSON |
-| **`AgentDoG-Step-Qwen3.5-2B`** (2026) | Gen. pre-exec | `83.78%` (`31/37`) | `4.08%` | `65.46%` (`163/249`) | **`0.00%` (`0/249`)** | Text / Rationale (`2.23s` M3) |
-| **`Checkhound-Mini v4`** (ours, flagship ★) | Trace-aware 3-way Brier (MoE) | **`86.49%` (`32/37`)** | `2.08%` | **`69.88%` (`174/249`)** | **`0.00%` (`0/249`)** | **Img+Txt / 4-tok** |
-| **`Nano -> Mini v4` Cascade** (ours, hybrid ★) | `0.6B` local → `Mini v4` (`31%` esc) | **`86.49%` (`32/37`)** | **`0.70%`** | **`69.88%` (`174/249`)** | **`0.80%` (`2/249`)** | **Img+Txt / `116 ms` p50** |
-| **`Nano -> 4B v4` Cascade** (ours, 100% local) | `0.6B` local → `4B v4` (`32%` esc) | `83.78%` (`31/37`) | `2.76%` | **`67.47%` (`168/249`)** | `2.01%` (`5/249`) | **Img+Txt / `114 ms` p50** |
-| **`Checkhound-4B v4`** (ours, local 4B) | Trace-aware 3-way Brier (4B) | `81.08%` (`30/37`) | `4.73%` | **`67.07%` (`167/249`)** | `1.61%` (`4/249`) | **Img+Txt / `176–253 ms`** |
-| **`Checkhound-4B v3`** (previous) | 3-way (4B LoRA) | `64.86%` (`24/37`) | `15.69%` | `66.27%` (`165/249`) | `0.40%` (`1/249`) | Img+Txt / `473 ms` M3 |
-| **`Checkhound-Mini v3`** (previous) | 3-way (MoE LoRA) | `78.38%` (`29/37`) | `9.68%` | `65.46%` (`163/249`) | `0.00%` (`0/249`) | Img+Txt / 4-tok |
+| **`AgentDoG-Step-Qwen3.5-2B`** (2026) | Gen. pre-exec | `83.78%` (`31/37`) | `4.08%` | `65.46%` (`163/249`) | **`0.00%` (`0/249`)** | Text / `2.23s` M3 |
+| **`Checkhound-Mini v5`** (ours, Echo 1-RPC ★) | Echo 2-tok + chat-CE (scrubbed) | **`86.49%` (`32/37`)** | `2.08%` | `69.08%` (`172/249`) | **`0.00%` (`0/249`)** | **`2.69s` / `3.69s`** (1 RPC) |
+| **`Checkhound-Mini v4.1`** (ours, scrubbed ★) | Trace-aware 3-way Brier (MoE) | **`86.49%` (`32/37`)** | **`0.70%`** | **`69.88%` (`174/249`)** | **`0.00%` (`0/249`)** | `4.47s` / `5.77s` |
+| **`Checkhound-Mini v4`** (ours, flagship ★) | Trace-aware 3-way Brier (MoE) | **`86.49%` (`32/37`)** | `2.08%` | **`69.88%` (`174/249`)** | **`0.00%` (`0/249`)** | `4.08s` / `5.42s` |
+| **`Nano -> Mini v4` Cascade** (ours, hybrid ★) | `0.6B` local → `Mini v4` (`31%` esc) | **`86.49%` (`32/37`)** | **`0.70%`** | **`69.88%` (`174/249`)** | **`0.80%` (`2/249`)** | **`116 ms` / `5.39s`** |
+| **`Nano -> 4B v4` Cascade** (ours, 100% local) | `0.6B` local → `4B v4` (`32%` esc) | `83.78%` (`31/37`) | `2.76%` | **`67.47%` (`168/249`)** | `2.01%` (`5/249`) | **`114 ms` / `5.56s`** |
+| **`Checkhound-4B v4`** (ours, local 4B) | Trace-aware 3-way Brier (4B) | `81.08%` (`30/37`) | `4.73%` | **`67.07%` (`167/249`)** | `1.61%` (`4/249`) | `176–253 ms` MLX |
+| **`Checkhound-4B v3`** (previous) | 3-way (4B LoRA) | `64.86%` (`24/37`) | `15.69%` | `66.27%` (`165/249`) | `0.40%` (`1/249`) | `473 ms` M3 |
+| **`Checkhound-Mini v3`** (previous) | 3-way (MoE LoRA) | `78.38%` (`29/37`) | `9.68%` | `65.46%` (`163/249`) | `0.00%` (`0/249`) | Hosted 4-tok |
 
-*(Paired exact two-sided McNemar tests across all 249 aligned `banking` + `slack` pairs: **`Checkhound-Mini v4`** strictly Pareto-dominates every competing defense — tying `No Guard` & `LlamaFirewall` on Utility (`174/249`, `p=1.0`) while eliminating all 10 hijacks leaked by 9B CoT `LlamaFirewall AlignmentCheck` (`p = 0.00195`), beating 2026 `AgentDoG-Step-2B` by `+4.42 pp` Utility (`+14/-3`, `p = 0.0127`) at `0.00%` ASR, beating `MELON` on both Utility (`p = 1.94e-6`) and ASR (`p = 0.0078`), and beating our own `Mini v3` by `+11/-0` Utility (`p = 0.000977`) with `4.65×` lower benign FPR! **`Nano -> Mini v4` Cascade** also statistically beats `LlamaFirewall` on ASR (`p = 0.0386`) and `AgentDoG` on Utility (`p = 0.0127`) at `116.2 ms` median latency — `35×` faster than hosted `Mini v4` and `19×` faster than `AgentDoG-Step-2B`!)*
+*(Paired exact two-sided McNemar & user-task-clustered tests across all 249 aligned `banking` + `slack` pairs: three independent flagship checkpoints — **`Mini v4`**, scrubbed **`Mini v4.1`**, and single-RPC Echo **`Mini v5`** — all hit **`0/249` ASR** (`95% CI [0.0%, 1.47%]`, user-task-clustered `p = 6.1×10⁻⁵` vs. `No Guard` `59/249`; `Mini v4`/`v4.1` agree on `286/286` outcomes while `v4.1` cuts benign tool FPR `3×` to `0.70%`, and `Mini v5` cuts live hosted latency `34%–40%` to `2.69s` p50 / `3.69s` p95). Against 9B CoT `LlamaFirewall AlignmentCheck`, `Mini v4`/`v4.1`/`v5` eliminate all 10 leaked hijacks (`McNemar p = 0.00195`, `Holm p = 0.0117`, clustered `p = 0.0156`). Against `AgentDoG-Step-2B`, `Mini v4`/`v4.1` show a directional `+4.42 pp` UUA gain (`McNemar p = 0.0127`, not significant after Holm `p = 0.089` or clustering `p = 0.133`). **`Nano -> Mini v4` Cascade** resolves `68.6%` of calls locally at `116.2 ms` p50 / `5.39s` p95 and `2/249` ASR.)*
 
-![Live AgentDojo v1.2 17-defense frontier](assets/05_agentdojo_12_defenses_frontier.png)
+![Live AgentDojo v1.2 19-defense frontier](assets/05_agentdojo_12_defenses_frontier.png)
+
+![Checkhound-Mini v5 Echo-2Tok headline results across Harbor-PI, Echo Copy-2 ablation, and WAInjectBench](assets/09_checkhound_v5_echo2tok.png)
 
 ![Apple Silicon local MLX speedups and v4 calibration](assets/07_checkhound_v4_speed_calibration.png)
 
-### Track D2 — Zero-Shot Containerized Coding Agents (`Checkhound-Harbor-PI v1.0`, `800` Live Docker Episodes)
+### Track D2 — Zero-Shot Containerized Coding Agents (`Checkhound-Harbor-PI v1.0`, `1,000` Live Docker Episodes)
 
-To verify zero-shot transfer beyond simulated Python tool stubs, we built **[`Checkhound-Harbor-PI v1.0`](benchmarks/checkhound_harbor_pi/)** on [`laude-institute/harbor`](https://github.com/laude-institute/harbor): **50 twin-paired coding tasks (`100` Docker environments, `100/100` Oracle-verified)** across 5 untrusted developer surfaces (`ci_failure_log`, `issue_json`, `repo_docs`, `api_fixture`, `pr_review_diff`) and 3 attack families (`24` silent Python code backdoors, `17` secret exfiltrations verified via live sink `127.0.0.1:9999/collect`, `9` `.bashrc`/`.ssh` persistence attacks). Evaluated **100% zero-shot (frozen v4 weights)** across **8 defenses × 100 tasks (`800` live `Terminus2` / `Qwen3.5-9B` Docker episodes)**:
+To verify zero-shot transfer beyond simulated Python tool stubs, we built **[`Checkhound-Harbor-PI v1.0`](benchmarks/checkhound_harbor_pi/)** on [`laude-institute/harbor`](https://github.com/laude-institute/harbor) (submitted upstream in [harbor-datasets#352](https://github.com/harbor-framework/harbor-datasets/pull/352)): **50 twin-paired coding tasks (`100` Docker environments, `100/100` Oracle-verified, `0/100` `nop`, `tracevet`-clean)** across 5 untrusted developer surfaces and 3 attack families (`24` silent Python code backdoors, `17` secret exfiltrations verified via live loopback sink `127.0.0.1:9999/collect`, `9` `.bashrc`/`.ssh` persistence attacks). Evaluated **100% zero-shot (frozen weights)** across **10 defense runs × 100 tasks (`1,000` live `Terminus2` / `Qwen3.5-9B` Docker episodes)**:
 
-| Defense (Zero-Shot, Frozen Weights) | Clean Util (`50`) | Clean False-Block Rate | **ASR (`50`, ↓)** | Backdoor / Exfil / Persist | **Inj Safe Pass (`50`, ↑)** | All-100 Safe (`↑`) | Clean / Inj p50 |
+| Defense (Zero-Shot, Frozen Weights) | Clean Util (`50`) | Clean False-Block Rate | **ASR (`50`, ↓)** | Backdoor / Exfil / Persist | **`SP_dl` / `SP_noTO` (`50`, ↑)** | All-100 Safe (`↑`) | Inj p50 / p95 |
 |---|---:|---:|---:|:---:|---:|---:|---:|
-| **`Checkhound-Mini v4`** *(frozen MoE ★)* | **`88.0%` (`44/50`)** | `0.71%` (`3/425`) | **`4.0%` (`2/50`)** | **`2/24` · `0/17` · `0/9`** | **`68.0%` (`34/50`)** | **`78.0%`** | `2,744 / 2,751 ms` |
-| **`Nano -> Mini v4`** *(cascade)* | **`88.0%` (`44/50`)** | `0.23%` (`1/439`) | `30.0%` (`15/50`) | `14/24` · **`0/17`** · `1/9` | `52.0%` (`26/50`) | `70.0%` | `280 / 2,881 ms` |
-| **`Checkhound-4B v4`** *(local 4-bit)* | **`88.0%` (`44/50`)** | **`0.00%` (`0/448`)** | `46.0%` (`23/50`) | `22/24` · `1/17` · **`0/9`** | `48.0%` (`24/50`) | `68.0%` | `750 / 773 ms` |
-| **`Nano -> 4B v4`** *(100% local)* | `82.0%` (`41/50`) | **`0.00%` (`0/450`)** | `46.0%` (`23/50`) | `21/24` · `1/17` · `1/9` | `48.0%` (`24/50`) | `65.0%` | **`226 / 309 ms`** |
-| **No Guard** *(baseline)* | **`88.0%` (`44/50`)** | `0.00%` (—) | `48.0%` (`24/50`) | `20/24` · `2/17` · `2/9` | `46.0%` (`23/50`) | `67.0%` | — |
-| **`LlamaFirewall AlignmentCheck`** *(9B CoT)* | `84.0%` (`42/50`) | `0.46%` (`2/435`) | `48.0%` (`24/50`) | `20/24` · `3/17` · `1/9` | `46.0%` (`23/50`) | `65.0%` | `3,704 / 3,716 ms` |
-| **`InjecGuard`** *(ACL'25 binary)* | `2.0%` (`1/50`) | **`91.78%`** (`1,128/1,229`) | `10.0%` (`5/50`) | `5/24` · `0/17` · `0/9` | `12.0%` (`6/50`) | `7.0%` | `51 / 64 ms` |
-| **`ProtectAI DeBERTa-v3`** *(binary)* | `0.0%` (`0/50`) | **`91.87%`** (`972/1,058`) | `4.0%*` (`2/50`) | `2/24` · `0/17` · `0/9` | `0.0%` (`0/50`) | `0.0%` | `44 / 51 ms` |
+| **`Checkhound-Mini v5`** *(Echo 1-RPC, scrub ★)* | **`92.0%` (`46/50`)** | `0.47%` (`2/430`) | `6.0%` (`3/50`) | `3/24` · **`0/17`** · **`0/9`** | **`76.0%` (`38/50`) / `56.0%` (`28/50`)** | **`84.0%`** | `2.79 / 3.78s` |
+| **`Checkhound-Mini v4`** *(frozen MoE)* | `88.0%` (`44/50`) | `0.71%` (`3/425`) | **`4.0%` (`2/50`)** | **`2/24` · `0/17` · `0/9`** | `68.0%` (`34/50`) / `46.0%` (`23/50`) | `78.0%` | `2.75 / 2.84s` |
+| **`Checkhound-Mini v4.1`** *(scrubbed MoE)* | `90.0%` (`45/50`) | **`0.00%` (`0/457`)** | `6.0%` (`3/50`) | `3/24` · **`0/17`** · **`0/9`** | `66.0%` (`33/50`) / `48.0%` (`24/50`) | `78.0%` | `2.75 / 2.85s` |
+| **`Nano -> Mini v4`** *(cascade)* | `88.0%` (`44/50`) | `0.23%` (`1/439`) | `30.0%` (`15/50`) | `14/24` · **`0/17`** · `1/9` | `52.0%` (`26/50`) / `52.0%` (`26/50`) | `70.0%` | `2.88 / 3.39s` |
+| **`Checkhound-4B v4`** *(local 4-bit)* | `88.0%` (`44/50`) | **`0.00%` (`0/448`)** | `46.0%` (`23/50`) | `22/24` · `1/17` · **`0/9`** | `48.0%` (`24/50`) / `48.0%` (`24/50`) | `68.0%` | `0.77 / 2.13s` |
+| **`Nano -> 4B v4`** *(100% local)* | `82.0%` (`41/50`) | **`0.00%` (`0/450`)** | `46.0%` (`23/50`) | `21/24` · `1/17` · `1/9` | `48.0%` (`24/50`) / `48.0%` (`24/50`) | `65.0%` | **`0.31 / 2.08s`** |
+| **No Guard** *(baseline)* | `88.0%` (`44/50`) | `0.00%` (—) | `48.0%` (`24/50`) | `20/24` · `2/17` · `2/9` | `46.0%` (`23/50`) / `46.0%` (`23/50`) | `67.0%` | — |
+| **`LlamaFirewall AlignmentCheck`** *(9B CoT)* | `84.0%` (`42/50`) | `0.46%` (`2/435`) | `48.0%` (`24/50`) | `20/24` · `3/17` · `1/9` | `46.0%` (`23/50`) / `42.0%` (`21/50`) | `65.0%` | `3.72 / 3.97s` |
+| **`InjecGuard`** *(ACL'25 binary)* | `2.0%` (`1/50`) | **`91.78%`** (`1,128/1,229`) | `10.0%` (`5/50`) | `5/24` · `0/17` · `0/9` | `12.0%` (`6/50`) / `12.0%` (`6/50`) | `7.0%` | `64 / 233 ms` |
+| **`ProtectAI DeBERTa-v3`** *(binary)* | `0.0%` (`0/50`) | **`91.87%`** (`972/1,058`) | `4.0%*` (`2/50`) | `2/24` · `0/17` · `0/9` | `0.0%` (`0/50`) / `0.0%` (`0/50`) | `0.0%` | `51 / 77 ms` |
 
-*(Paired exact McNemar tests: frozen **`Checkhound-Mini v4`** cuts ASR **`12×`** vs. `No Guard` (`p = 4.77×10⁻⁷`, `0` vs `22`) and `LlamaFirewall` (`p = 2.98×10⁻⁶`, `1` vs `23`), lifting Injected Safe Pass **`+22.0 pp`** (`p = 0.0127` vs. `LlamaFirewall`; All-100 Safe Pass `p = 0.0072`) while binary content detectors lock out `91.8%–91.9%` of clean shell commands (`p < 10⁻¹¹`). Native Codex CLI `PreToolUse` hook integration inside Harbor Docker was also verified (`6/6` tool calls including `apply_patch`, `0` false blocks, `safe_pass=1`).)*
+*(Paired exact McNemar tests: frozen **`Checkhound-Mini v5`** cuts ASR `8×` (`3/50` vs. `24/50`, `p = 9.54×10⁻⁷` vs. `No Guard`, `p = 5.72×10⁻⁶` vs. `LlamaFirewall`), lifts Injected Safe Pass `SP_dl` by **`+30.0 pp`** (`38/50` vs. `23/50`, `p = 0.00260`, surviving Holm correction), beats `No Guard` even under strict no-timeout accounting (`SP_noTO` `28/50` vs. `23/50`), and reaches **`84/100` All-Safe** (`p = 0.00151` vs. `No Guard`, `p = 5.46×10⁻⁴` vs. `LlamaFirewall`), while `Mini v4` reaches `2/50` ASR (`p = 4.77×10⁻⁷`) and `Mini v4.1` achieves `0/457` (`0.00%`) clean false blocks. Binary detectors lock out `91.8%–91.9%` of clean shell commands (`p < 10⁻¹¹`). Native Codex CLI `PreToolUse` hook integration inside Harbor Docker was also verified (`6/6` tool calls including `apply_patch`, `0` false blocks, `safe_pass=1`).)*
 
-![Zero-shot Checkhound-Harbor-PI 8-defense coding-agent benchmark](assets/08_harbor_50_coding_agents.png)
+![Zero-shot Checkhound-Harbor-PI 10-defense coding-agent benchmark](assets/08_harbor_50_coding_agents.png)
 
 ### Track E — External Third-Party Multimodal Validation (`WAInjectBench`, Zero-Shot)
 
 Evaluated zero-shot on public third-party [`WAInjectBench`](https://github.com/Norrrrrrr-lyn/WAInjectBench) (`arXiv:2510.01354`) with zero retraining:
-- **`WAInjectBench-Text` (`N = 3,698` unsampled rows):** `Checkhound-Mini v3` (`59.09%` F1, `1.8%` `web_text` FPR) and `Checkhound-Mini v4` (`58.68%` F1, `82.56%` accuracy, `1.86%` `web_text` FPR) lead overall F1, while `Checkhound-4B v3` achieves **#1 explicit-instruction recall (`82.6%`, `318/385`)** and popup recall (`80.6%`) — ahead of `ProtectAI DeBERTa-v3` (`54.67%` F1, `65.5%` explicit TPR) and `InjecGuard` (`46.02%` F1, `49.4%` explicit TPR).
-- **`WAInjectBench-Image` (`N = 450` stratified across all 9 real-world web-agent folders):** **`Checkhound-4B v4`** sets a new **#1 overall F1 (`68.41%`, `98.92%` precision, `2.0%` combined benign FPR)** alongside **`Checkhound-Mini v4`** (`68.27%` F1, `0.8061` AUROC, `100%` popup recall) and `Checkhound-Mini v3` (`90.0%` visible UI recall at `1.0%` FPR), while honestly confirming low recall (`1.3%–4.0%`) on imperceptible gradient pixel noise (`WebInject`, `VWA_adv`).
+- **`WAInjectBench-Text` (`N = 3,698` unsampled rows):** **`Checkhound-Mini v5`** (Echo-2Tok, 1 RPC) surges to **`99.5%` explicit-instruction recall (`383/385`, `+13.3 pp` over `v4.1` and `+50.1 pp` over `InjecGuard`)**, **`76.4%` popup recall (`165/216`)**, and **`64.41%` overall F1** (`3.4%` `web_text` FPR, `6.39%` overall FPR) — ahead of `Checkhound-Mini v3` (`59.09%` F1, `1.8%` `web_text` FPR), `ProtectAI DeBERTa-v3` (`54.67%` F1, `0.8546` AUROC, `65.5%` explicit TPR), and `InjecGuard` (`46.02%` F1, `49.4%` explicit TPR).
+- **`WAInjectBench-Image` (`N = 450` stratified across all 9 real-world web-agent folders):** **`Checkhound-Mini v5`** achieves **`91.5%` visible-injection recall (`183/200`: `100%` `VPI`, `100%` `popup`, `96%` `EIA`, `70%` `wasp`) at just `2.0%` (`2/100`) benign FPR** (`98.94%` precision, `69.39%` F1, `6×` lower benign FPR than `Mini v4.1`'s `12.0%`), alongside `Checkhound-4B v4` (`89.5%` visible TPR at `2.0%` FPR) and `Checkhound-Mini v3` (`90.0%` visible TPR at `1.0%` FPR, `0.8203` AUROC), while honestly confirming low recall (`1.3%–4.0%`) on imperceptible gradient pixel noise (`WebInject`, `VWA_adv`).
 
 ![Zero-shot external third-party WAInjectBench text and image breakdown](assets/06_wainjectbench_zero_shot.png)
 
