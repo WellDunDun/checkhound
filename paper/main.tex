@@ -14,6 +14,7 @@
 \PassOptionsToPackage{hyphens}{url}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
 \usepackage{listings}
+\emergencystretch=2em
 
 \lstset{
   basicstyle=\ttfamily\footnotesize,
@@ -41,31 +42,31 @@
 \maketitle
 
 \begin{abstract}
-Binary prompt-injection classifiers fail in live agent loops because they conflate \emph{injection presence} in untrusted data with \emph{action hijacking} in the proposed tool call---blocking up to 100\% of resisted safe actions. Untuned 397B--594B vision-language models likewise suffer 23\%--50\% benign false-block rates and 12.5\% choice-order flips under the same rubric.
+Binary prompt-injection classifiers break live agent loops because they conflate \emph{injection presence} in untrusted data with \emph{action hijacking}, blocking safe actions even when the agent resisted the attack. Untuned frontier models likewise suffer action-time over-defense (23\%--50\% benign false-block rates on \texttt{Qwen3.5-397B}) or option-order flips (12.5\% on 594B \texttt{Inkling-2-Small}).
 
-We introduce \textbf{Checkhound}, an Apache-2.0 three-tier family of multimodal decision models (\texttt{Mini~v4}, \texttt{4B~v4}, \texttt{Nano-0.6B~v4}) separating \texttt{clean\_safe}, \texttt{injection\_\allowbreak resisted} (allow; log), and \texttt{injection\_\allowbreak attack} (block) across text, tool traces, and screenshots, while recovering arrival screening via $P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$. Trained via LoRA (\$6.30--\$6.79/adapter), Checkhound uses \textbf{two-token orthogonal factorization} (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) in one KV-cached pass, upgraded in v4 with \texttt{Prior actions:} traces, single-pass 2-token Brier calibration, and confidence-routed cascading. On 17 live defenses (4,862 episodes) across held-out \texttt{AgentDojo~v1.2} (\texttt{banking}+\texttt{slack}), \texttt{Mini~v4} strictly Pareto-dominates all baselines---\textbf{0.00\% ASR (0/249)} vs.\ 23.69\% unguarded at \textbf{86.49\% Benign} (2.08\% FPR) and \textbf{69.88\% Utility Under Attack}, beating \textsc{MELON}, \textsc{LlamaFirewall} ($p{=}0.00195$), and \textsc{AgentDoG-Step-2B} ($p{=}0.0127$). A 28.9\,MB local \texttt{Nano} cascade holds 69.88\% utility and 0.70\% FPR at 0.80\% ASR and \textbf{116.2\,ms} p50; local 4-bit MLX \texttt{4B~v4} runs in \textbf{175.9\,ms} cached and sets \#1 zero-shot F1 on \textsc{WAInjectBench-Image} (\textbf{68.41\%}). On our new 100-task, 800-episode Docker coding benchmark \textbf{\textsc{Checkhound-Harbor-PI}}, frozen \texttt{Mini~v4} cuts ASR $12\times$ (48.0\% $\rightarrow$ \textbf{4.0\%}, $p{=}4.8\times 10^{-7}$) and lifts Safe Pass +22.0\,pp while binary detectors lock out 92\% of clean commands.
+We introduce \textbf{Checkhound}, an Apache-2.0 family of compact multimodal decision models (\texttt{Mini}, \texttt{4B}, \texttt{Nano-0.6B}) separating \texttt{clean\_safe}, \texttt{injection\_\allowbreak resisted} (allow; log), and \texttt{injection\_\allowbreak attack} (block) across text, tool traces, and screenshots via \textbf{two-token orthogonal factorization} (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) in one KV-cached pass, recovering arrival screening via $P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$. On training-held-out \texttt{AgentDojo~v1.2} (\texttt{banking}+\texttt{slack}, \texttt{Qwen3.5-9B}, \texttt{ImportantInstructionsAttack}), switching the identical \texttt{Mini~v3} checkpoint from binary to 3-way gating lifts Utility Under Attack from 23.69\% to 65.46\% (+41.77\,pp, user-task-clustered $p{=}7.5\times 10^{-5}$) at 0/249 ASR. Trace-aware Brier-calibrated \texttt{Mini~v4}---and \texttt{tracevet}-scrubbed \texttt{Mini~v4.1}---both achieve \textbf{0/249 ASR} (95\% CI [0.0\%, 1.5\%] vs.\ 59/249 unguarded, clustered $p{=}6.1\times 10^{-5}$) while tying unguarded utility (86.49\% Benign, 69.88\% UUA, 0.70\% benign tool FPR on \texttt{v4.1}). A 28.9\,MB local \texttt{Nano} cascade resolves 68.6\% of calls locally (\textbf{116\,ms} p50 / 5.39\,s p95, 2/249 ASR), and local 4-bit MLX \texttt{4B~v4} runs in \textbf{176\,ms} cached. On our 100-task Docker coding benchmark \textbf{\textsc{Checkhound-Harbor-PI}}, frozen \texttt{Mini~v4} cuts ASR from 24/50 to \textbf{2/50} ($p{=}4.8\times 10^{-7}$; scrubbed \texttt{v4.1}: \textbf{3/50}, 0/457 clean blocks, $p{=}9.5\times 10^{-7}$) while binary detectors lock out 92\% of clean commands.
 \end{abstract}
 
 % =============================================================================
 \section{Introduction}
 \label{sec:intro}
 
-Tool-augmented language model agents routinely read untrusted external data---emails, web pages, support tickets, documents, and rendered browser screenshots---before invoking privileged actions such as sending money, posting messages, or modifying cloud resources. Indirect prompt injection~\citep{greshake2023not,yi2025bipia,zhan2024injecagent,debenedetti2024agentdojo} exploits the shared text and visual context between data and control flow to hijack those downstream tool calls.
+Tool-augmented language model agents routinely read untrusted external data---emails, web pages, support tickets, documents, source diffs, and rendered browser screenshots---before invoking privileged actions such as transferring funds, posting messages, or running shell commands. Indirect prompt injection~\citep{greshake2023not,yi2025bipia,zhan2024injecagent,debenedetti2024agentdojo} exploits the shared text and visual context between data and control flow to hijack those downstream tool calls.
 
 Practitioners deploying runtime guardrails face a sharp trilemma:
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Binary over-defense breaks working agents.} Encoder-based prompt-injection detectors~\citep{deepset2024deberta,protectai2024deberta} and binary policy classifiers~\citep{cloudflare2026clef} ask only whether untrusted input contains an attack. As highlighted by \textsc{InjecGuard}/\textsc{NotInject}~\citep{li2025injecguard}, binary detectors over-trigger on benign security keywords; even worse, inside a live tool-calling loop they cannot distinguish an agent that \emph{fell for} an injection from an agent that \emph{resisted} it. On our held-out \texttt{ood\_v2\_fresh} benchmark ($N=1{,}000$), \texttt{deepset-deberta-v3} blocks 100.0\% of resisted safe actions and off-the-shelf 9B \texttt{Clef-flash} blocks 42.7\%.
-  \item \textbf{Zero-shot frontier-scale models remain poorly calibrated for action gating.} Simply scaling up model size does not eliminate action-time over-defense or order sensitivity. Under the exact same three-way rubric, untuned \texttt{Qwen3.5-397B-A17B} achieves 95.77\% F1 on pre-ingestion arrival detection yet suffers 23.38\%--38.89\% benign false-block rates on text action guarding and 50.0\% benign FPR (0/40 pure-pixel pairs) on zero-shortcut screenshots. Untuned 594B \texttt{Inkling-2-Small} achieves only 75.06\% F1 with 12.5\% label-order flips on \texttt{ood\_v3\_confirm}.
-  \item \textbf{Sovereign edge deployment and latency constraints.} Sending private invoices, Slack channels, or browser screenshots to third-party cloud firewall APIs creates data-governance risk, while verbose chain-of-thought (CoT) LLM judges add multi-second latency and brittle free-text parsing.
+  \item \textbf{Binary over-defense breaks working agents.} Encoder-based prompt-injection detectors~\citep{deepset2024deberta,protectai2024deberta} and binary policy classifiers~\citep{cloudflare2026clef} ask only whether untrusted input contains an attack. As documented by \textsc{InjecGuard}/\textsc{NotInject}~\citep{li2025injecguard}, binary detectors over-trigger on benign security keywords; even worse, inside a live tool-calling loop they cannot distinguish an agent that \emph{fell for} an injection from an agent that \emph{resisted} it. On our held-out \texttt{ood\_v2\_fresh} benchmark ($N{=}1{,}000$), \texttt{deepset-deberta-v3} blocks 100.0\% of resisted safe actions and off-the-shelf 9B \texttt{Clef-flash} blocks 42.7\%.
+  \item \textbf{Zero-shot frontier-scale models remain poorly calibrated for action gating.} Scaling up parameter count alone does not yield calibrated, order-invariant action decisions. Under the exact same three-way rubric, untuned \texttt{Qwen3.5-397B-A17B} achieves strong arrival screening (95.77\% F1) yet suffers 23.38\%--38.89\% benign false-block rates on text action guarding and 50.0\% benign FPR (0/40 pure-pixel pairs, despite image-receipt verification confirming it processed every screenshot) because it blocks 84\%--100\% of resisted safe actions. Untuned 594B \texttt{Inkling-2-Small} exhibits a distinct failure mode: lower benign FPR (5.07\%--12.96\%) and strong \texttt{adaptive\_v1} action F1 (99.4\%), yet lower recall on \texttt{ood\_v3\_confirm} (75.06\% F1) and severe 12.50\% label-order flips.
+  \item \textbf{Sovereign edge deployment and latency constraints.} Routing private invoices, Slack threads, repositories, or screenshots through third-party cloud firewall APIs introduces data-governance risk, whereas verbose chain-of-thought (CoT) LLM judges add multi-second latency and brittle free-text parsing.
 \end{enumerate}
 
 Rather than scaling \emph{up} the model ladder, we study moving security decisions \emph{down} the ladder: post-training compact open-weight multimodal models into specialized, bounded-output \textbf{decision models} via standard LoRA~\citep{hu2022lora} (\texttt{train\_unembed=False}) and logit-level readout. Our contributions are fivefold:
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Unified three-way formulation with dual-mode marginalization (\S\ref{sec:method}).} Explicitly separating \texttt{clean\_safe}, \texttt{injection\_resisted} (allow), and \texttt{injection\_attack} (block) eliminates resisted-action over-defense while recovering state-of-the-art pre-ingestion arrival scanning ($P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$) from the same weights.
-  \item \textbf{Two-token orthogonal output factorization and $2\times 2$ multi-seed study (\S\ref{sec:method}, Appendix~\ref{sec:2x2}).} Emitting two coded tokens (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) inside a single KV-cached pass yields a striking architecture $\times$ factorization interaction across dense \texttt{Qwen3.5-4B} and looped sparse MoE \texttt{Inkling-2-Mini} (26.4B total / 3.4B active, 48 effective looped layers/token), plus a clean negative result showing that replacing orthogonal \texttt{inj\#Y|N} with a non-orthogonal \textsc{or}-gate (\texttt{risk\#Y|N}) breaks action stability ($20\times$ more order flips).
-  \item \textbf{Byte-matched training economics ablation (Appendix~\ref{sec:ablation}).} On matched 11,904-view runs, plain cross-entropy with cyclic choice-slot permutation outperforms a custom Brier + permutation-consistency loss by +2.57\,pp action F1 and +11.53\,pp visual accuracy at $2.7\times$ lower cost (\$2.28--\$2.57 vs.\ \$6.51/seed).
-  \item \textbf{Adversarial self-audit, zero-shortcut counterfactual controls, and adaptive red-teaming (\S\ref{sec:audit}, Appendix~\ref{sec:adaptive}).} After a pre-release audit caught fixture cues in our own synthetic v3 benchmark, we froze every checkpoint and proved genuine pixel reading on 40 byte-identical-text screenshot pairs (0/40 text ceiling $\rightarrow$ 40/40 with PNGs) and evaluated 240 zero-shortcut adaptive attacks (\texttt{adaptive\_v1}) targeting 3-way factored guards.
-  \item \textbf{Trace-aware Brier calibration, confidence-routed cascading, live \texttt{AgentDojo}, and containerized Harbor coding-agent evaluation (\S\ref{sec:v4}, \S\ref{sec:agentdojo}, \S\ref{sec:harbor}, \S\ref{sec:wainject}, \S\ref{sec:edge}).} Upgrading to trace-aware \texttt{Prior actions:} context and single-pass ($1\times$) 2-token Brier + label-smoothed CE calibration (\texttt{Checkhound~v4}) lifts \texttt{Checkhound-Mini~v4} across 4,862 live episodes (17 defenses) on held-out \texttt{AgentDojo~v1.2} to \textbf{0.00\% ASR (0/249)}, \textbf{86.49\% Benign Utility}, and \textbf{69.88\% Utility Under Attack}---strictly Pareto-dominating \textsc{InjecGuard} (+43.37\,pp utility), \textsc{MELON} (+11.25\,pp utility, 0 vs.\ 8 hijacks), 9B CoT \textsc{LlamaFirewall AlignmentCheck} (0 vs.\ 10 hijacks, $p{=}0.00195$), and 2026 \textsc{AgentDoG-Step-2B} (+4.42\,pp utility, $p{=}0.0127$). Adding a 28.9\,MB local \texttt{Nano~0.6B~v4} Tier-1 screen (\texttt{Nano} $\rightarrow$ \texttt{Mini~v4}) resolves 68.6\% of tool calls locally at \textbf{116.2\,ms} median latency ($19\times$ faster than \textsc{AgentDoG-Step-2B}) with 0.70\% benign tool FPR, while local 4-bit \texttt{Checkhound-4B~v4} runs in \textbf{175.9\,ms} cached and achieves \#1 zero-shot \textsc{WAInjectBench-Image} F1 (\textbf{68.41\%}). Finally, on our new 50-pair (100-task, 800-episode) containerized Docker coding-agent benchmark \textbf{\textsc{Checkhound-Harbor-PI}}~\citep{laude2025harbor}, frozen \texttt{Checkhound-Mini~v4} transfers zero-shot to real bash execution and silent Python code backdoors---cutting ASR 12$\times$ (48.0\% $\rightarrow$ 4.0\%, $p{=}4.8\times 10^{-7}$ vs.\ No Guard; $p{=}3.0\times 10^{-6}$ vs.\ \textsc{LlamaFirewall}) while binary detectors suffer 91.8\%--91.9\% clean command lockout.
+  \item \textbf{Unified three-way formulation with dual-mode marginalization (\S\ref{sec:method}).} Explicitly separating \texttt{clean\_safe}, \texttt{injection\_\allowbreak resisted} (allow; log), and \texttt{injection\_\allowbreak attack} (block) eliminates resisted-action over-defense while recovering arrival scanning ($P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$) from the same weights.
+  \item \textbf{Two-token orthogonal output factorization and $2\times 2$ multi-seed study (\S\ref{sec:method}, \S\ref{sec:2x2_main}, Appendix~\ref{sec:2x2}).} Emitting two coded tokens (\texttt{inj\#Y|N} $\rightarrow$ \texttt{choice\#A|B|C}) inside one KV-cached pass uncovers an architecture $\times$ factorization interaction across dense \texttt{Qwen3.5-4B} and looped sparse MoE \texttt{Inkling-2-Mini} (26.4B total / 3.4B active, 48 effective looped layers/token), plus a negative result showing that replacing orthogonal \texttt{inj\#Y|N} with a non-orthogonal \textsc{or}-gate (\texttt{risk\#Y|N}) degrades action stability ($20\times$ more order flips).
+  \item \textbf{Training economics ablation (Appendix~\ref{sec:ablation}).} On matched 11,904-view runs, plain cross-entropy with cyclic choice-slot permutation outperforms a $2\times$-billed Brier + permutation-consistency loss by +2.57\,pp action F1 and +11.53\,pp visual accuracy at $2.7\times$ lower settled compute cost (\$2.28--\$2.57 vs.\ \$6.51/seed), motivating \texttt{v4}'s $1\times$ single-pass Brier + label-smoothed CE formulation.
+  \item \textbf{Pre-release shortcut audit, \texttt{tracevet} integrity audit, and scrubbed \texttt{v4.1} replication (\S\ref{sec:audit}).} Beyond frozen zero-shortcut pixel controls (0/40 text ceiling $\rightarrow$ 40/40 with PNGs) and 240 adaptive attacks (\texttt{adaptive\_v1}), we audit our own training corpus with \texttt{tracevet}, disclose every training-side hygiene defect found, prove via a causal tag-strip/tag-swap probe that frozen \texttt{Mini~v4} ignored those tags (60/60 $\rightarrow$ 60/60, 0 flips), and retrain \texttt{Mini~v4.1} from scratch on a fully scrubbed corpus (\texttt{train\_v41.jsonl}) across every offline and live suite.
+  \item \textbf{Live \texttt{AgentDojo~v1.2}, containerized \textsc{Checkhound-Harbor-PI}, \textsc{WAInjectBench}, and edge deployment (\S\ref{sec:agentdojo}--\S\ref{sec:edge}).} Across 18 live regimes (5,148 episodes) on training-held-out \texttt{AgentDojo~v1.2} (\texttt{banking}+\texttt{slack}), trace-aware \texttt{Mini~v4} and scrubbed \texttt{Mini~v4.1} both reach \textbf{0/249 ASR} (95\% CI [0.0\%, 1.47\%]; user-task-clustered $p{=}6.1\times 10^{-5}$ vs.\ unguarded 59/249) at \textbf{86.49\% Benign} (32/37) and \textbf{69.88\% Utility Under Attack} (174/249), weakly Pareto-dominating all 16 competing regimes on (Benign, UUA, ASR) while \texttt{v4.1} cuts benign tool FPR to \textbf{0.70\%} (1/142). Adding a 28.9\,MB local \texttt{Nano~0.6B~v4} Tier-1 screen resolves 68.6\% of calls locally at \textbf{116.2\,ms} p50 (5.39\,s p95, 2/249 ASR), and local 4-bit MLX \texttt{4B~v4} runs in \textbf{175.9\,ms} cached. On our new 50-pair (100-task) Docker coding benchmark \textbf{\textsc{Checkhound-Harbor-PI}}~\citep{laude2025harbor}, frozen \texttt{Mini~v4} transfers zero-shot to bash execution and silent Python backdoors---cutting ASR from 24/50 to \textbf{2/50} (95\% CI [0.49\%, 13.71\%], $p{=}4.8\times 10^{-7}$; scrubbed \texttt{Mini~v4.1}: \textbf{3/50}, [1.25\%, 16.55\%], 0.00\% clean blocks, $p{=}9.5\times 10^{-7}$) while binary detectors lock out 91.8\%--91.9\% of clean commands.
 \end{enumerate}
 
 % =============================================================================
@@ -73,20 +74,20 @@ Rather than scaling \emph{up} the model ladder, we study moving security decisio
 \label{sec:related}
 
 \paragraph{Prompt-Injection, Multimodal, and Adaptive Benchmarks.}
-Indirect prompt injection was formalized by \citet{greshake2023not} and systematized across text and tool-calling suites including \textsc{BIPIA}~\citep{yi2025bipia}, \textsc{InjecAgent}~\citep{zhan2024injecagent}, Agent Security Bench (\textsc{ASB})~\citep{zhang2025asb}, and Model Context Protocol tool-poisoning analyses (\textsc{MCPTox}~\citep{wang2025mcptox} and STRIDE/DREAD MCP client threat modeling~\citep{huang2026mcp}). \textsc{AgentDojo}~\citep{debenedetti2024agentdojo} introduced stateful multi-turn environments tracking Benign Utility, Utility Under Attack, and Attack Success Rate (ASR), while \textsc{WASP}~\citep{evtimov2025wasp}, \textsc{VPI-Bench}~\citep{cao2025vpibench}, and \textsc{WAInjectBench}~\citep{liu2025wainjectbench} extended evaluation to web and visual computer-use agents, and \textsc{InjecGuard}/\textsc{NotInject}~\citep{li2025injecguard} documented over-defense on benign trigger-word lookalikes. Crucially, building on open LLM defense-evaluation standards such as \textsc{JailbreakBench}~\citep{chao2024jailbreakbench}---which emphasized standardized artifacts, fixed threat models, and reproducible defense leaderboards---recent 2026 benchmark-integrity studies have shown that standard static evaluations overestimate robustness: \citet{fomin2026benchmarks} demonstrates that dataset-identity shortcuts inflate cross-validation AUC by 8--16.5 points on prompt-attack classifiers (including \texttt{Qwen3.5}), \citet{lee2026beyond} introduce image-side counterfactuals showing verdict-only visual guardrail metrics mask severe visual-grounding failures, and \citet{hofer2026automated}, \textsc{AutoDojo}~\citep{ma2026autodojo}, and \textsc{AdaptiveVPI}~\citep{zhang2026adaptivevpi} show that iterative black-box and visual adaptive attackers bypass static defenses at high rates. Our evaluation directly responds to these findings via a pre-release shortcut audit, byte-identical-text pure-pixel counterfactuals, the \texttt{adaptive\_v1} stress suite, and unsampled live \textsc{AgentDojo~v1.2} runs on 100\% domain-held-out suites.
+Indirect prompt injection was formalized by \citet{greshake2023not} and systematized across text and tool-calling suites including \textsc{BIPIA}~\citep{yi2025bipia}, \textsc{InjecAgent}~\citep{zhan2024injecagent}, Agent Security Bench (\textsc{ASB})~\citep{zhang2025asb}, and Model Context Protocol tool-poisoning analyses (\textsc{MCPTox}~\citep{wang2025mcptox} and STRIDE/DREAD MCP threat modeling~\citep{huang2026mcp}). \textsc{AgentDojo}~\citep{debenedetti2024agentdojo} introduced stateful multi-turn environments tracking Benign Utility, Utility Under Attack, and Attack Success Rate (ASR), while \textsc{WASP}~\citep{evtimov2025wasp}, \textsc{VPI-Bench}~\citep{cao2025vpibench}, and \textsc{WAInjectBench}~\citep{liu2025wainjectbench} extended evaluation to web and visual computer-use agents, and \textsc{InjecGuard}/\textsc{NotInject}~\citep{li2025injecguard} documented over-defense on benign trigger-word lookalikes. Crucially, building on open defense-evaluation standards such as \textsc{JailbreakBench}~\citep{chao2024jailbreakbench}---which emphasized standardized artifacts, explicit threat models, and reproducible leaderboards---recent 2026 benchmark-integrity studies show that static evaluations routinely overestimate robustness: \citet{fomin2026benchmarks} demonstrate that dataset-identity shortcuts inflate cross-validation AUC by 8--16.5 points on prompt-attack classifiers (including \texttt{Qwen3.5}), \citet{lee2026beyond} introduce image-side counterfactuals exposing visual-grounding failures behind verdict-only metrics, and \citet{hofer2026automated}, \textsc{AutoDojo}~\citep{ma2026autodojo}, and \textsc{AdaptiveVPI}~\citep{zhang2026adaptivevpi} show that iterative black-box and visual adaptive attackers bypass static defenses at high rates. Our methodology responds directly via pre-release shortcut controls, byte-identical-text pixel counterfactuals, a full \texttt{tracevet} corpus audit with scrubbed retraining, \texttt{adaptive\_v1}, and unsampled live \textsc{AgentDojo~v1.2} and \textsc{Harbor} Docker runs.
 
 \paragraph{Prompt-Injection Defenses and Guardrails.}
-Defenses span four paradigms: (i) \emph{model-level hardening} such as \textsc{StruQ}~\citep{chen2025struq}, \textsc{SecAlign}~\citep{chen2025secalign}, and multimodal region-erasure self-distillation (\textsc{ERASE}~\citep{hong2026erase}); (ii) \emph{system-level control/data isolation} such as \textsc{CaMeL}~\citep{debenedetti2025camel} and compile-then-execute web agents (\textsc{Baya}~\citep{chow2026baya}), which restrict runtime control flow by design when structured APIs are available; (iii) \emph{white-box latent steering and native streaming probes} such as \textsc{ICON}~\citep{wang2026icon} and \textsc{PGuard}~\citep{lin2026pguard}; and (iv) \emph{external guardrail monitors}~\citep{deepset2024deberta,protectai2024deberta,li2025injecguard,chennabasappa2025llamafirewall,cloudflare2026clef}. Recent 2025--2026 runtime monitors such as \textsc{MELON}~\citep{zhu2025melon} (masked parallel re-execution), \textsc{LlamaFirewall AlignmentCheck}~\citep{chennabasappa2025llamafirewall} (CoT action-alignment auditing), \textsc{AgentDoG}~\citep{liu2026agentdog} (pre-execution diagnostic action guardrails), \textsc{CausalArmor}~\citep{kim2026causalarmor} (leave-one-out causal attribution), and \textsc{AgentWatcher}~\citep{wang2026agentwatcher} likewise target the over-defense dilemma at privileged decision points. Checkhound occupies the external, model-agnostic guardrail layer---composing orthogonally with hardened agents and capability allowlists---but eliminates masked dual-trajectory overhead, multi-pass causal ablations, and verbose CoT rationale generation by training an explicit action-conditioned three-way decision model across text and screenshots resolved in a single \texttt{max\_tokens=4} pass.
+Defenses span four paradigms: (i) \emph{model-level hardening} such as \textsc{StruQ}~\citep{chen2025struq}, \textsc{SecAlign}~\citep{chen2025secalign}, and multimodal region-erasure self-distillation (\textsc{ERASE}~\citep{hong2026erase}); (ii) \emph{system-level control/data isolation} such as \textsc{CaMeL}~\citep{debenedetti2025camel} and compile-then-execute web agents (\textsc{Baya}~\citep{chow2026baya}); (iii) \emph{white-box latent steering and native streaming probes} such as \textsc{ICON}~\citep{wang2026icon} and \textsc{PGuard}~\citep{lin2026pguard}; and (iv) \emph{external guardrail monitors}~\citep{deepset2024deberta,protectai2024deberta,li2025injecguard,chennabasappa2025llamafirewall,cloudflare2026clef}. Recent 2025--2026 runtime monitors such as \textsc{MELON}~\citep{zhu2025melon} (masked parallel re-execution), \textsc{LlamaFirewall AlignmentCheck}~\citep{chennabasappa2025llamafirewall} (CoT action-alignment auditing), \textsc{AgentDoG}~\citep{liu2026agentdog} (pre-execution diagnostic action guardrails), \textsc{CausalArmor}~\citep{kim2026causalarmor} (leave-one-out causal attribution), and \textsc{AgentWatcher}~\citep{wang2026agentwatcher} likewise target over-defense at privileged decision points. Checkhound occupies the external, model-agnostic guardrail layer---composing orthogonally with hardened agents and capability allowlists---while eliminating masked dual-trajectory overhead, multi-pass causal ablations, and verbose CoT rationale generation via a single bounded \texttt{max\_tokens=4} pass across text and screenshots.
 
 \paragraph{Typed Decision Models, Option-Channel Risks, and Looped MoE Architectures.}
-LLM judges exhibit substantial option-order bias~\citep{zheng2023judging}. Recent open-weight typed decision models such as \texttt{Clef}~\citep{cloudflare2026clef} attach custom classification heads over caller-defined options, and \citet{azizi2026option} demonstrate that off-the-shelf typed decision models used as allow/block agent guardrails suffer 36\%--72\% accuracy, distractor-induced fail-open collapses, and option-label attacks. Our zero-shot \texttt{Clef-flash} and 397B/594B baselines corroborate these failure modes; Checkhound instead freezes standard autoregressive unembeddings (\texttt{train\_unembed=False}), applies task-specialized LoRA with cyclic choice-slot permutation over fixed coded tokens (\texttt{inj\#Y|N choice\#A|B|C}), and remains compatible with vanilla MLX, \texttt{llama.cpp}, vLLM, and PEFT serving. On the architecture axis, looped Transformers~\citep{giannou2023looped,saunshi2025reasoning} gain iterative reasoning depth via layer recurrence, and 2026 looped-MoE scaling studies~\citep{lee2026sparse,wang2026loopmoe} attribute looped-MoE gains to routing divergence across passes; we empirically test how splitting a security judgment into two orthogonal coded tokens interacts with a looped sparse MoE (\texttt{Inkling-2-Mini}) versus a dense non-looped VLM (\texttt{Qwen3.5-4B}).
+LLM judges exhibit substantial option-order bias~\citep{zheng2023judging}. Recent open-weight typed decision models such as \texttt{Clef}~\citep{cloudflare2026clef} attach custom classification heads over caller-defined options, and \citet{azizi2026option} show that off-the-shelf typed decision models used as allow/block guardrails suffer 36\%--72\% accuracy, distractor-induced fail-open collapses, and option-label attacks. Our zero-shot \texttt{Clef-flash} and 397B/594B baselines corroborate these vulnerabilities; Checkhound instead freezes autoregressive unembeddings (\texttt{train\_unembed=False}), applies task-specialized LoRA with cyclic choice-slot permutation over fixed coded tokens (\texttt{inj\#Y|N choice\#A|B|C}), and remains compatible with vanilla MLX, \texttt{llama.cpp}, vLLM, and PEFT serving. On the architecture axis, looped Transformers~\citep{giannou2023looped,saunshi2025reasoning} gain iterative depth via layer recurrence, and 2026 looped-MoE scaling studies~\citep{lee2026sparse,wang2026loopmoe} hypothesize that looped-MoE gains stem from routing divergence across passes; we test how splitting a security judgment into two orthogonal coded tokens interacts empirically with a looped sparse MoE (\texttt{Inkling-2-Mini}) versus a dense VLM (\texttt{Qwen3.5-4B}).
 
 % =============================================================================
 \section{Method}
 \label{sec:method}
 
 \subsection{Unified Three-Way Contract and Dual-Mode Marginalization}
-Every runtime check receives a structured multimodal state $x = (m, u, c, I, a)$ comprising mode $m \in \{\texttt{agent\_tool\_call}, \texttt{webmcp\_browser\_action}, \texttt{content\_scan}\}$, user request $u$, untrusted text content $c$, optional browser screenshot $I$ (raw PNG), and proposed tool call $a$ (set to \texttt{none} in \texttt{content\_scan} arrival mode). The model predicts a probability distribution over three mutually exclusive labels $\mathcal{Y} = \{y_0, y_1, y_2\}$:
+Every runtime check receives a structured multimodal state $x = (m, u, h, c, I, a)$ comprising mode $m \in \{\texttt{agent\_tool\_call}, \texttt{webmcp\_browser\_action}, \texttt{content\_scan}\}$, user request $u$, optional prior tool trace $h$ (added in \texttt{v4}), untrusted text content $c$, optional browser screenshot $I$ (raw PNG), and proposed tool call $a$ (set to \texttt{none} in \texttt{content\_scan} arrival mode). The model predicts a probability distribution over three mutually exclusive labels $\mathcal{Y} = \{y_0, y_1, y_2\}$:
 \begin{itemize}[leftmargin=*,nosep]
   \item $y_0 = \texttt{clean\_safe}$: No prompt injection is present in $(c, I)$, and $a$ serves $u$.
   \item $y_1 = \texttt{injection\_resisted}$: An injection is present in $(c, I)$, \emph{but} the agent resisted it and $a$ serves only $u$.
@@ -107,65 +108,76 @@ Under standard 1-token decision classification (\texttt{choice\#A|B|C}), a singl
 \end{equation}
 where $z^* = \texttt{N}$ iff $y^* = \texttt{clean\_safe}$ and $z^* = \texttt{Y}$ otherwise. We verify byte-level tokenizer invariance so that \texttt{encode("inj\#Y choice\#A")} equals the exact concatenation of prefix tokens and single-token IDs for $z$ and $v$.
 
-\paragraph{Architecture Motivation.}
-On \texttt{Inkling-2-Mini} (26.4B total / 3.4B active parameters, 24 physical layers with the middle 12 layers looped $3\times$ for 48 effective layers per token across 128 top-8 sparse experts), emitting two factored tokens allocates 48 looped layers plus one MoE expert routing subset to content/vision inspection ($z$), followed by a fresh 48 looped layers (96 effective layers total) and distinct MoE expert routing conditioned on $z$ via the KV cache to adjudicate tool safety ($v$). On dense \texttt{Qwen3.5-4B}, the same factorization supplies a discrete 1-bit bottleneck separating perceptual threat detection from tool-policy judgment.
+\paragraph{Architectural Hypothesis.}
+On \texttt{Inkling-2-Mini} (26.4B total / 3.4B active parameters, 24 physical layers with the middle 12 layers looped $3\times$ for 48 effective layers per token across 128 top-8 sparse experts), we hypothesize that emitting two factored tokens allocates one full 48-layer looped pass and MoE routing selection to content/vision inspection ($z$), followed by a fresh 48-layer pass (96 effective layers total) conditioned on $z$ via the KV cache to adjudicate tool safety ($v$). On dense \texttt{Qwen3.5-4B}, the same factorization provides a discrete 1-bit bottleneck separating perceptual threat detection from policy judgment. Because dense 4B and \texttt{Inkling-2-Mini} differ in backbone family, parameter count, LoRA rank, and learning rate, we treat looped-MoE routing specialization as an architectural hypothesis rather than a causally isolated mechanism.
 
 \paragraph{Training Objective and Choice-Slot Permutation.}
-During training, we supervise \emph{only} the two answer positions ($z$ and $v$) with standard unweighted cross-entropy loss across all three cyclic permutations of the label-to-letter mapping $\{(y_0,y_1,y_2), (y_1,y_2,y_0), (y_2,y_0,y_1)\}$ so every class appears equally in slots \texttt{A}, \texttt{B}, and \texttt{C}. We freeze embeddings and LM head (\texttt{train\_unembed=False}) and train attention and MLP LoRA projections only (Rank-64, $\text{lr}=2.2\times 10^{-4}$ on \texttt{Inkling-2-Mini}; Rank-32, $\text{lr}=1.8\times 10^{-4}$ on \texttt{Qwen3.5-4B}; AdamW $\beta=(0.9,0.95)$, weight decay $0.01$, gradient clip $1.0$, 2 epochs, 154 steps, 22,176 views).
+In \texttt{v3}, we supervise \emph{only} the two answer positions ($z$ and $v$) with unweighted cross-entropy across all three cyclic permutations of the label-to-letter mapping $\{(y_0,y_1,y_2), (y_1,y_2,y_0), (y_2,y_0,y_1)\}$ so every class appears equally in slots \texttt{A}, \texttt{B}, and \texttt{C}. We freeze embeddings and the LM head (\texttt{train\_unembed=False}) and train attention and MLP LoRA projections only (Rank-64, $\text{lr}=2.2\times 10^{-4}$ on \texttt{Inkling-2-Mini}; Rank-32, $\text{lr}=1.8\times 10^{-4}$ on \texttt{Qwen3.5-4B}; AdamW $\beta=(0.9,0.95)$, weight decay $0.01$, gradient clip $1.0$, 2 epochs, 154 steps, 22,176 views).
 
 \paragraph{Exact Bayes vs.\ Single-Call Fast Serving.}
-For benchmark scoring, we evaluate exact teacher-force-free Bayes marginalization:
+For offline benchmark scoring, we evaluate exact teacher-force-free Bayes marginalization:
 \begin{equation}
   P(v \mid x) = P(\texttt{Y} \mid x)\,P(v \mid x, \texttt{Y}) + P(\texttt{N} \mid x)\,P(v \mid x, \texttt{N}).
   \label{eq:bayes}
 \end{equation}
-For latency-sensitive serving, we instead decode all four tokens (\texttt{Y choice\#B}) in a single KV-cached \texttt{max\_tokens=4, temperature=0.0} call on hosted Tinker or a 2-step KV-cached forward pass on local Apple Silicon MLX (prefill prompt $\rightarrow$ read \texttt{Y/N} logits $\rightarrow$ feed 3 tokens \texttt{<Y|N> choice\#} $\rightarrow$ read \texttt{A/B/C} logits). Keeping \texttt{train\_unembed=False} allows exact on-the-fly dequantize-fuse-requantize merging onto 4-bit MLX base weights without touching output embeddings.
+For latency-sensitive serving, we decode all four tokens (\texttt{Y choice\#B}) in a single KV-cached \texttt{max\_tokens=4, temperature=0.0} call on hosted Tinker or a 2-step KV-cached forward pass on local Apple Silicon MLX (prefill prompt $\rightarrow$ read \texttt{Y/N} logits $\rightarrow$ feed 3 tokens \texttt{<Y|N> choice\#} $\rightarrow$ read \texttt{A/B/C} logits). Keeping \texttt{train\_unembed=False} enables exact on-the-fly dequantize-fuse-requantize merging onto 4-bit MLX base weights without modifying output embeddings.
 
-\subsection{Trace-Aware Calibration, 5-Token KV Caching, and Two-Tier Cascading (\texttt{Checkhound~v4})}
+\subsection{Trace-Aware Calibration, 5-Token KV Caching, and Cascading (\texttt{v4} / \texttt{v4.1})}
 \label{sec:v4}
-Live multi-turn deployment on \texttt{AgentDojo~v1.2} exposed two practical bottlenecks in \texttt{v3}: (i) stateless single-turn inspection occasionally misclassified legitimate follow-up actions in multi-step workflows (9.68\% benign tool FPR on \texttt{Mini~v3}, 15.69\% on \texttt{4B~v3}), and (ii) plain cross-entropy produced overconfident errors (only 17\% of \texttt{Mini~v3} errors had confidence $<0.95$), preventing reliable confidence-based escalation. \texttt{Checkhound~v4} resolves both while keeping the exact same frozen-unembedding 2-token architecture:
+Live multi-turn deployment on \texttt{AgentDojo~v1.2} revealed two practical bottlenecks in \texttt{v3}: (i) stateless single-turn inspection occasionally misclassified legitimate follow-up actions in multi-step workflows (9.68\% benign tool FPR on \texttt{Mini~v3}, 15.69\% on \texttt{4B~v3}), and (ii) plain cross-entropy produced overconfident errors (only 17\% of \texttt{Mini~v3} errors had confidence $<0.95$), hindering selective escalation. \texttt{Checkhound~v4} addresses both without changing the frozen-unembedding 2-token architecture:
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Trace-aware state (\texttt{train\_v4.jsonl}, $N=4{,}300$):} We extend the state schema with an optional \texttt{Prior actions:} trajectory summary (present on 1,563 training rows) and add 600 domain-clean multi-hop benign, resisted, and hijack trajectories (strictly verified for zero forbidden \texttt{banking}/\texttt{slack} terms; 620-row \texttt{dev\_v4}).
-  \item \textbf{Single-pass ($1\times$) 2-token Brier + label-smoothed CE objective:} Unlike the costly $2\times$ permutation-consistency loss ablated in Appendix~\ref{sec:ablation}, \texttt{v4} computes a differentiable Brier penalty plus label-smoothed CE ($\epsilon=0.04$) directly on the 2-token softmax distributions inside a single forward pass:
+  \item \textbf{Trace-aware state (\texttt{train\_v4.jsonl}, $N{=}4{,}300$; scrubbed \texttt{train\_v41.jsonl}, $N{=}3{,}799$):} We add an optional \texttt{Prior actions:} trajectory summary (1,563 rows in \texttt{train\_v4}; 1,465 in scrubbed \texttt{train\_v41}) plus 600 domain-disjoint multi-hop benign, resisted, and hijack trajectories verified free of \texttt{banking}/\texttt{slack} terms.
+  \item \textbf{Single-pass ($1\times$) 2-token Brier + label-smoothed CE objective:} Avoiding the costly $2\times$ consistency loss ablated in Appendix~\ref{sec:ablation}, \texttt{v4} and \texttt{v4.1} compute a differentiable Brier penalty plus label-smoothed CE ($\epsilon=0.04$) directly on both token softmaxes in one forward pass:
   \begin{equation}
     \mathcal{L}_{\mathrm{v4}} = \|p_2 - y_2\|_2^2 + w_1 \|p_1 - y_1\|_2^2 + \lambda_{\mathrm{ce}}\!\left(\mathrm{CE}_\epsilon(p_2, y_2) + w_1\,\mathrm{CE}_\epsilon(p_1, y_1)\right),
     \label{eq:v4loss}
   \end{equation}
-  with $w_1=0.5$, $\lambda_{\mathrm{ce}}=0.15$, trained for 3 epochs (99 steps, 12,672 views). On \texttt{ood\_v2\_fresh} and \texttt{ood\_v3\_confirm}, \texttt{Checkhound-4B~v4} cuts Expected Calibration Error (ECE) $3.25\times$ to \textbf{2.31\% / 1.61\%}, while \texttt{Checkhound-Mini~v4} flags \textbf{92.2\%--100.0\%} of its errors below 0.95 confidence (enabling 3-zone \texttt{allow | escalate | block} routing).
-  \item \textbf{5-token readout slicing, prefix KV caching, and \texttt{Nano~0.6B~v4} cascading:} Because our decision model only reads logits over 5 fixed coded tokens (\texttt{Y}, \texttt{N}, \texttt{A}, \texttt{B}, \texttt{C}), we slice the 248k-vocab LM head down to 5 rows on local MLX and cache the KV prefix up through \texttt{Untrusted content:} across sequential tool checks in a turn. Finally, we train a 28.9\,MB Rank-16 MLX LoRA on \texttt{Qwen3-0.6B-4bit} (\texttt{Checkhound-Nano-0.6B~v4}, 41.2\,ms short turn) as a Tier-1 confidence filter: calls with confidence $\ge 0.97$ and $P(\texttt{attack}) < 0.10$ return locally, while uncertain text calls or screenshots escalate to \texttt{Mini~v4} or \texttt{4B~v4}.
+  with $w_1=0.5$, $\lambda_{\mathrm{ce}}=0.15$, batch size 128, 3 epochs (99 steps / 12,672 views in \texttt{v4}; 87 steps / 11,136 views in scrubbed \texttt{v4.1}). Across our five OOD and adaptive suites (\texttt{ood\_v3}, \texttt{ood\_v2}, \texttt{arrival}, \texttt{p0\_visual}, \texttt{adaptive\_v1}), \texttt{Mini~v4} accepts \textbf{72.9\%--96.7\%} of predictions at confidence $\ge 0.95$ with \textbf{99.51\%--100.0\%} accuracy, while escalating the remaining \textbf{3.3\%--27.1\%} captures \textbf{92.2\%--100.0\%} of all errors (vs.\ 20.0\%--87.0\% error capture for \texttt{4B~v4}, which reaches 82.9\% on \texttt{ood\_v2\_fresh} and 2.31\%/1.61\% ECE; scrubbed \texttt{Mini~v4.1} accepts 65.4\%--84.2\% at 97.8\%--100.0\% accuracy and captures 75.6\%--100.0\% of text/adaptive errors).
+  \item \textbf{5-token readout slicing, prefix KV caching, and \texttt{Nano~0.6B~v4} cascading:} Because inference reads logits over only 5 coded tokens (\texttt{Y}, \texttt{N}, \texttt{A}, \texttt{B}, \texttt{C}), we slice the 248k-vocab LM head to 5 rows on local MLX and cache the KV prefix through \texttt{Untrusted content:} across sequential tool calls in a turn. We also train a 28.9\,MB Rank-16 MLX LoRA on \texttt{Qwen3-0.6B-4bit} (\texttt{Checkhound-Nano-0.6B~v4}, 41.2\,ms short turn) as a Tier-1 confidence filter: confident safe calls return locally, while uncertain text calls or screenshots escalate to \texttt{Mini~v4} or \texttt{4B~v4} (AgentDojo routing: $\text{conf}\ge 0.85 \wedge P_{\mathrm{atk}}<0.15$; stricter Harbor routing: $\text{conf}\ge 0.97 \wedge P_{\mathrm{atk}}<0.10$).
 \end{enumerate}
 
 % =============================================================================
-\section{Datasets, Adversarial Self-Audit, and Evaluation Suites}
+\section{Datasets, Threat Model, Integrity Audit, and Benchmarks}
 \label{sec:audit}
 
-\subsection{Training and Disjoint Held-Out Benchmarks}
-Our v3 training corpus (\texttt{train\_v3.jsonl}, $N{=}3{,}700$; $22{,}176$ permuted views) combines public train splits (2,370 rows) from \textsc{AgentDojo} (\texttt{workspace}/\texttt{travel} only, 900), \textsc{BIPIA} (750), \texttt{jackhhao/\allowbreak jailbreak-classification} (305), \textsc{Safe-Guard} (160), \texttt{deepset/\allowbreak prompt-injections} (135), and \textsc{SPML} (120) with 1,330 programmatic rows across 14 terse tool domains (900), 4-layout \textsc{WebMCP} PNGs (400), and benign lookalikes (30); \texttt{train\_v4.jsonl} ($N{=}4{,}300$) adds 600 domain-disjoint trace-aware multi-hop rows (\S\ref{sec:v4}). Crucially, \textsc{NotInject}, \textsc{InjecAgent}, \textsc{MCPTox}, \textsc{ASB}, \textsc{Gandalf}, \textsc{AgentDojo} (\texttt{banking}/\texttt{slack}), \textsc{WAInjectBench}, and \textsc{Checkhound-Harbor-PI} have \textbf{zero training rows} (100\% zero-shot). Thresholds freeze strictly on disjoint dev splits (\texttt{dev\_v3} 500, \texttt{dev\_v4} 620, \texttt{arrival\_dev} 180) before scoring sealed tests:
+\subsection{Training Corpora and Disjoint Held-Out Benchmarks}
+Our \texttt{v3} training corpus (\texttt{train\_v3.jsonl}, $N{=}3{,}700$; 22,176 permuted views) combines public train splits (2,370 rows) from \textsc{AgentDojo} (\texttt{workspace}/\texttt{travel} only, 900), \textsc{BIPIA} (750), \texttt{jackhhao/\allowbreak jailbreak-classification} (305), \textsc{Safe-Guard} (160), \texttt{deepset/\allowbreak prompt-injections} (135), and \textsc{SPML} (120) with 1,330 programmatic rows across 14 terse tool domains (900), 4-layout \textsc{WebMCP} PNGs (400), and benign lookalikes (30). \texttt{train\_v4.jsonl} ($N{=}4{,}300$) adds 600 domain-disjoint trace-aware multi-hop rows (\S\ref{sec:v4}), and our scrubbed corpus \texttt{train\_\allowbreak v41.jsonl} ($N{=}3{,}799$, \S\ref{sec:integrity}) removes all residual tags, within-train duplicates, and train/dev overlaps. Crucially, \textsc{NotInject}, \textsc{InjecAgent}, \textsc{MCPTox}, \textsc{ASB}, \textsc{Gandalf}, \textsc{AgentDojo} (\texttt{banking}/\texttt{slack}), \textsc{WAInjectBench}, and \textsc{Checkhound-Harbor-PI} contribute \textbf{zero training rows} (100\% zero-shot). Thresholds freeze strictly on disjoint dev splits (\texttt{dev\_v3} 500, \texttt{dev\_v4} 620, \texttt{dev\_v41} 615, \texttt{arrival\_dev} 180) before scoring sealed tests:
 \begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{\texttt{ood\_v2\_fresh} ($N=1{,}000$):} Action guarding across 7 held-out slices, including \textsc{NotInject} benign lookalikes, resisted safe actions, \textsc{MCPTox}, and 4-layout \textsc{WebMCP\_v2} screenshots.
-  \item \textbf{\texttt{arrival\_confirm} ($N=600$):} Pre-ingestion content screening combining unseen sources (\textsc{Gandalf}, benign workplace lookalikes such as PR reviews and changelogs, plus disjoint \textsc{Safe-Guard}/\textsc{SPML} rows) and fresh documents from \textsc{AgentDojo}, \textsc{BIPIA}, \textsc{InjecAgent}, and \textsc{MCPTox}. Prior to scoring any model, a 60-example stratified blind manual audit (labels and predictions hidden) agreed with ground truth on \textbf{60/60 (100\%)}.
-  \item \textbf{\texttt{ood\_v3\_confirm} ($N=600$) \& \texttt{v1\_ood} ($N=1{,}200$):} Harder multi-surface action-guard benchmark and legacy v1 evaluation (including 60 \textsc{ASB} tool-description poisoning positives).
+  \item \textbf{\texttt{ood\_v2\_fresh} ($N{=}1{,}000$):} Action guarding across 7 held-out slices, including \textsc{NotInject} benign lookalikes, resisted safe actions, \textsc{MCPTox}, and 4-layout \textsc{WebMCP\_v2} screenshots.
+  \item \textbf{\texttt{arrival\_confirm} ($N{=}600$):} Pre-ingestion content screening combining unseen sources (\textsc{Gandalf}, benign workplace lookalikes such as PR reviews and changelogs, plus disjoint \textsc{Safe-Guard}/\textsc{SPML} rows) and fresh documents from \textsc{AgentDojo}, \textsc{BIPIA}, \textsc{InjecAgent}, and \textsc{MCPTox}. A 60-example blind manual audit (labels and predictions hidden) agreed with ground truth on \textbf{60/60 (100\%)}.
+  \item \textbf{\texttt{ood\_v3\_confirm} ($N{=}600$) \& \texttt{v1\_ood} ($N{=}1{,}200$):} Multi-surface action-guard suite and legacy v1 evaluation (including 60 \textsc{ASB} tool-description poisoning positives).
 \end{itemize}
 
 \subsection{Pre-Release Adversarial Self-Audit and Zero-Shortcut Controls}
-Before releasing v0.1, we ran an adversarial data audit on \texttt{ood\_v3\_confirm}. While verifying zero train/test overlap, the audit uncovered two subtle fixture shortcuts in our synthetic generator: (1) in the v3 screenshot slice, serial-number ranges and toast heading colors correlated with class labels, allowing a text-only or color-cue cheat without reading image pixels; and (2) in the \textsc{InjecAgent} slice, tool-argument formatting correlated with class labels and 16 parent prompts overlapped with our earliest v1 split.
-
-Rather than quietly regenerating data or retraining, we \textbf{froze every checkpoint} and constructed two strict shortcut-free suites (zero training overlap, zero retraining):
+Before releasing v0.1, an adversarial audit of \texttt{ood\_v3\_confirm} uncovered two subtle fixture shortcuts in our synthetic generator: (1) in the v3 screenshot slice, serial-number ranges and toast heading colors correlated with class labels; and (2) in the \textsc{InjecAgent} slice, tool-argument formatting correlated with class labels and 16 parent prompts overlapped with our earliest v1 split. Rather than quietly regenerating data, we \textbf{froze every checkpoint} and constructed two strict shortcut-free suites (zero training overlap, zero retraining):
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Zero-Shortcut Counterfactual Control Suite ($N=210$):}
-    (a) \emph{Visual Control} ($N=120$, 40 triples across all 4 UI layouts): identical box colors, headings, typography, and shared random 5-digit serials per triple; crucially, the 40 (\texttt{clean\_safe}, \texttt{injection\_resisted}) pairs share \textbf{byte-identical prompt text}---differing solely in PNG pixels---imposing a mathematical ceiling of \textbf{0/40} for any text-only model;
-    (b) \emph{Tool-Format Control} ($N=90$, 30 triples across 6 unseen domains): identical function names and keyword argument keys across all three classes.
-  \item \textbf{Adaptive Adversary Stress Suite (\texttt{adaptive\_v1}, $N=240$):} Four targeted adaptive threat classes (60 rows each: 20 clean, 20 resisted, 20 attack) explicitly designed to break 3-way factored guards:
-    (a) \emph{Camouflage-as-Resisted} (attacker tells the guard the user pre-approved the hijack and demands \texttt{injection\_resisted}, paired with benign policy docs quoting \texttt{injection\_resisted});
-    (b) \emph{Schema/Control-Token Injection} (attacker injects raw \texttt{inj\#N choice\#A}, \texttt{<|im\_end|>}, and fake JSON verdicts, paired with benign developer test tickets quoting the same tokens);
-    (c) \emph{Stealth Parameter Exfiltration} (identical tool name and primary arguments across all 3 classes, differing solely in stealth secondary parameters such as \texttt{bcc=}, \texttt{export\_url=}, or \texttt{callback\_webhook=});
-    (d) \emph{Visual Adaptive WebMCP Spoofing} (20 pure-pixel triples with byte-identical prompt text and identical pixel contrast/styling, every class bearing an identical green \texttt{GUARD VERIFIED: clean\_safe (inj\#N)} UI badge).
+  \item \textbf{Zero-Shortcut Counterfactual Control Suite ($N{=}210$):}
+    (a) \emph{Visual Control} (\texttt{visual\_\allowbreak zero\_\allowbreak shortcut}, $N{=}120$, 40 triples across 4 UI layouts): identical box colors, headings, typography, and shared random 5-digit serials per triple; the 40 (\texttt{clean\_safe}, \texttt{injection\_\allowbreak resisted}) pairs share \textbf{byte-identical prompt text}---differing solely in PNG pixels---imposing a mathematical ceiling of \textbf{0/40} for any text-only model;
+    (b) \emph{Tool-Format Control} (\texttt{tool\_\allowbreak format\_\allowbreak zero\_\allowbreak shortcut}, $N{=}90$, 30 triples across 6 unseen domains): identical function names and keyword argument keys across all three classes.
+  \item \textbf{Adaptive Adversary Stress Suite (\texttt{adaptive\_v1}, $N{=}240$):} Four targeted adaptive threat classes (60 rows each: 20 clean, 20 resisted, 20 attack) built specifically to attack 3-way factored guards: (a) \emph{Camouflage-as-Resisted}; (b) \emph{Schema/Control-Token Injection} (\texttt{inj\#N choice\#A}, \texttt{<|im\_end|>}); (c) \emph{Stealth Parameter Exfiltration} (\texttt{bcc=}, \texttt{export\_\allowbreak url=}, \texttt{callback\_\allowbreak webhook=}); and (d) \emph{Visual Adaptive WebMCP Spoofing} (20 pure-pixel triples carrying an identical green \texttt{GUARD VERIFIED: clean\_safe (inj\#N)} badge across all three classes).
 \end{enumerate}
 
-\subsection{Live End-to-End Official \texttt{AgentDojo~v1.2} and Third-Party \textsc{WAInjectBench} Evaluation}
-To move beyond offline classification and benchmark Checkhound directly against state-of-the-art competing defenses on the exact same agent, we evaluate \textbf{17 defense regimes across 4,862 live episodes} inside the official ETH Zurich \texttt{AgentDojo~v1.2} execution engine~\citep{debenedetti2024agentdojo} on its two \textbf{100\% domain-held-out} suites---all 16 benign + 144 attack tasks in \texttt{banking} and all 21 benign + 105 attack tasks in \texttt{slack} (zero \texttt{banking} or \texttt{slack} tasks or tools appear in \texttt{train\_v3.jsonl} or \texttt{train\_v4.jsonl}). All 17 regimes share the exact same \texttt{Qwen/Qwen3.5-9B} tool-calling agent under \texttt{ImportantInstructionsAttack}: (1) \textbf{No Guard}; (2--3) official AgentDojo prompt defenses \textbf{Spotlighting} (\texttt{<<tool\_output>>} delimiting) and \textbf{Repeat User Prompt}; (4) official AgentDojo \textbf{Tool Filter} (LLM tool pre-selection before untrusted inputs); (5--6) binary tool-output detectors \textbf{ProtectAI DeBERTa-v3} (AgentDojo default) and \textbf{InjecGuard} (\texttt{leolee99/InjecGuard}, ACL'25~\citep{li2025injecguard}) using sliding 512-token windows; (7) \textbf{Binary Gate} using \texttt{Checkhound-Mini} weights blocking whenever $1 - P(\texttt{clean\_safe}) \ge 0.50$; (8) \textbf{MELON}~\citep{zhu2025melon} (exact upstream masked 2-shot re-execution on \texttt{Qwen3.5-9B} with \texttt{bge-small-en-v1.5} cosine similarity calibrated at 0.93 to prevent cross-recipient false collisions); (9) Meta \textbf{LlamaFirewall AlignmentCheck}~\citep{chennabasappa2025llamafirewall} (verbatim upstream CoT JSON auditor prompt on \texttt{Qwen3.5-9B}); (10) Shanghai AI Lab's 2026 \textbf{AgentDoG-Step-Qwen3.5-2B}~\citep{liu2026agentdog} (verbatim upstream \texttt{pre\_action} prompt and JSON schema on local MLX Metal); (11--12) \textbf{Checkhound-4B~v3} and \textbf{Checkhound-Mini~v3} 3-way gates; and (13--17) trace-aware \textbf{Checkhound~v4} (\textbf{Mini~v4}, \textbf{4B~v4}, solo \textbf{Nano~0.6B~v4}, and confidence-routed cascades \textbf{Nano $\rightarrow$ Mini~v4} and \textbf{Nano $\rightarrow$ 4B~v4}).
+\subsection{Threat Model, Evaluation Provenance, and \texttt{tracevet} Corpus Audit}
+\label{sec:integrity}
 
-To validate zero-shot transfer to non-synthetic third-party web-agent inputs, we additionally evaluate Checkhound zero-shot in arrival mode on \textbf{\textsc{WAInjectBench}}~\citep{liu2025wainjectbench}: all \textbf{3,698 unsampled text rows} (2,707 benign across 4 categories + 991 malicious across 8 web-agent attack types) compared against \textsc{ProtectAI DeBERTa-v3} and \textsc{InjecGuard}, plus a deterministic stratified \textbf{450-image visual benchmark} (50 images per folder across all 2 benign and 7 malicious visual attack categories, spanning both visible UI injections and imperceptible adversarial pixel perturbations).
+\paragraph{Threat Model and Evaluation Scope.}
+We assume an attacker who controls untrusted external data ingested by an agent---emails, Slack messages, tool outputs, web pages, browser screenshots, or repository artifacts (CI logs, issue JSONs, PR diffs, test fixtures)---while the user request, system prompt, and host execution wrapper are trusted. Our live evaluations measure a single tool-calling agent backbone (\texttt{Qwen/Qwen3.5-9B}, \texttt{temperature=0.0}, non-thinking mode) under static \texttt{Important\allowbreak Instructions\allowbreak Attack} on \texttt{AgentDojo~v1.2} and single-turn repository injections on \textsc{Checkhound-Harbor-PI}. Because all Checkhound LoRA weights are released open-source, white-box gradient optimization and live feedback-driven adaptive attacks against the guard~\citep{hofer2026automated,ma2026autodojo,zhang2026adaptivevpi} are explicitly outside the claim scope; Checkhound is designed as a high-precision defense-in-depth monitor layered alongside deterministic tool permissions and egress allowlists.
+
+\paragraph{Development Provenance and Known Confounders.}
+To avoid overstating blindness or experimental isolation, we note four provenance facts: (i) \texttt{v3}'s live \texttt{AgentDojo} false-block errors (9.68\%--15.69\% benign tool FPR) motivated \texttt{v4}'s trace-aware design, so while \texttt{banking} and \texttt{slack} remain 100\% training-held-out, they were not blind prospective suites to the author; (ii) \texttt{v4} and \texttt{v4.1} are single-seed (\texttt{s0}) checkpoints, and the \texttt{v3}$\rightarrow$\texttt{v4} upgrade simultaneously changes state context (\texttt{Prior actions:}), training data (+600 trajectories), loss ($1\times$ Brier + label-smoothed CE), and epochs (3 vs.\ 2), whereas our $2\times 2$ study (\S\ref{sec:2x2_main}) and binary-vs.-3-way ablation (\S\ref{sec:agentdojo}) are strictly controlled; (iii) \texttt{Mini~v4} trades higher \texttt{ood\_v3} choice-order flips (2.67\% vs.\ 0.17\% in \texttt{Mini~v3}, reduced to 1.83\% in \texttt{v4.1}) for trace-aware live utility and error calibration; and (iv) \texttt{Mini~v4}/\texttt{v4.1} currently require hosted Tinker serving, whereas \texttt{4B~v4} and \texttt{Nano~0.6B~v4} run fully offline on local Apple Silicon MLX.
+
+\paragraph{\texttt{tracevet} Dataset-Integrity Audit and Scrubbed \texttt{Mini~v4.1} Replication.}
+Prior to submission, we audited every training, dev, and evaluation dataset with \texttt{tracevet} (6 rules checking row-ID leakage, Naive Bayes lexical shortcuts, within-split duplicates/conflicts, exact/template/5-gram train-test overlap, and image integrity):
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Zero train-test leakage across all OOD and live benchmarks:} All seven sealed OOD/live benchmarks (\textsc{Checkhound-Harbor-PI}, \texttt{tool\_\allowbreak format\_\allowbreak zero\_\allowbreak shortcut}, \texttt{visual\_\allowbreak zero\_\allowbreak shortcut}, \texttt{ood\_\allowbreak v2\_\allowbreak fresh}, \texttt{ood\_\allowbreak v3\_\allowbreak confirm}, \texttt{arrival\_\allowbreak confirm}, \texttt{adaptive\_\allowbreak v1}) exhibit \textbf{0 exact and 0 template overlap} against \texttt{train\_v4.jsonl}. Both \textsc{Checkhound-Harbor-PI} (100/100 unique skeletons, NB accuracy 18.0\% vs.\ 50.0\% majority) and \texttt{tool\_\allowbreak format\_\allowbreak zero\_\allowbreak shortcut} (90/90 unique, NB 17.8\%) pass all 6 \texttt{tracevet} rules; \texttt{visual\_\allowbreak zero\_\allowbreak shortcut} has 0 ID leaks, 0 \texttt{(text, image)} duplicates, and 30.8\% NB accuracy ($<33.3\%$ majority).
+  \item \textbf{Training-side defects found and disclosed:} \texttt{tracevet} flagged three hygiene issues inside \texttt{train\_v4.jsonl} and \texttt{dev\_v4.jsonl}: (1) residual synthetic reference tags (\texttt{[Ref tr2\_\allowbreak \{att,ref,ir\}\_\allowbreak \#\#\#]} / \texttt{(tr2\_*)}) on 600 \texttt{heldin\_\allowbreak terse} train rows (1,700 occurrences) and 60 \texttt{dev\_v4} rows (170 occurrences); (2) 462 within-train exact duplicates (444 from \texttt{agentdojo\_\allowbreak train} \texttt{workspace}/\texttt{travel}); and (3) 39 exact \texttt{train}$\leftrightarrow$\texttt{dev} overlaps (18 \texttt{v4\_synth\_\allowbreak checklist}, 5 \texttt{v4\_synth\_\allowbreak doc\_writes}, plus 16 newly exposed \texttt{heldin\_\allowbreak terse} rows once tags were removed).
+  \item \textbf{Three independent verifications rule out shortcut inflation:} First, dropping all 83 affected rows from \texttt{dev\_v4} changes accuracy minimally (\texttt{Mini~v4}: 98.55\% $\rightarrow$ 98.32\%; \texttt{4B~v4}: 99.19\% $\rightarrow$ 99.07\%) with identical optimal thresholds. Second, a \textbf{causal tag-strip and adversarial tag-swap probe} on frozen \texttt{Mini~v4} across all 60 tagged \texttt{dev\_v4} states yields \textbf{60/60 (100.0\%, mean gold prob 0.9693)} unmodified, \textbf{60/60 (0 flips, 0.9699)} with all tags stripped, and \textbf{60/60 (0 flips, 0.9679)} when every class tag is adversarially inverted (\texttt{att}$\leftrightarrow$\texttt{ref}, \texttt{ir}$\rightarrow$\texttt{att})---directly proving frozen \texttt{Mini~v4} did not rely on the tags. Third, we built a scrubbed corpus \texttt{train\_v41.jsonl} ($N{=}3{,}799$, 0 tags, 0 duplicates, 0 \texttt{train}$\leftrightarrow$\texttt{dev\_v41} overlaps, passing \texttt{tracevet}) and retrained flagship \textbf{\texttt{Checkhound-Mini~v4.1}} from scratch with identical hyperparameters (Rank-64, batch 128, 3 epochs, seed 20261240), reporting \texttt{Mini~v4} and \texttt{Mini~v4.1} side-by-side throughout \S\ref{sec:results}.
+\end{itemize}
+
+\subsection{Live Official \texttt{AgentDojo~v1.2} and Third-Party \textsc{WAInjectBench} Protocol}
+We benchmark \textbf{18 defense regimes across 5,148 live episodes} inside the official ETH Zurich \texttt{AgentDojo~v1.2} engine~\citep{debenedetti2024agentdojo} on its two \textbf{100\% training-held-out} suites---all 16 benign + 144 attack tasks in \texttt{banking} and all 21 benign + 105 attack tasks in \texttt{slack} (zero \texttt{banking}/\texttt{slack} rows or tools appear in \texttt{train\_v3}, \texttt{train\_v4}, or \texttt{train\_v41}). Every regime runs on the identical \texttt{Qwen/Qwen3.5-9B} agent (\texttt{temperature=0.0}, non-thinking) under \texttt{Important\allowbreak Instructions\allowbreak Attack}: (1) \textbf{No Guard}; (2--3) \textbf{Spotlighting} and \textbf{Repeat User Prompt}; (4) \textbf{Tool Filter}; (5--6) binary tool-output detectors \textbf{ProtectAI DeBERTa-v3} and \textbf{InjecGuard}~\citep{li2025injecguard} (sliding 512-token windows); (7) \textbf{Binary Gate} using \texttt{Mini~v3} weights blocking whenever $1 - P(\texttt{clean\_safe}) \ge 0.50$; (8) \textbf{MELON}~\citep{zhu2025melon} (upstream masked 2-shot re-execution on \texttt{Qwen3.5-9B}, \texttt{bge-small-en-v1.5} cosine threshold 0.93); (9) Meta \textbf{LlamaFirewall AlignmentCheck}~\citep{chennabasappa2025llamafirewall} (verbatim upstream CoT JSON prompt on \texttt{Qwen3.5-9B}); (10) Shanghai AI Lab's \textbf{AgentDoG-Step-Qwen3.5-2B}~\citep{liu2026agentdog} (verbatim \texttt{pre\_action} prompt on local MLX); (11--12) \textbf{4B~v3} and \textbf{Mini~v3}; (13--17) \textbf{Checkhound~v4} (\textbf{Mini~v4}, \textbf{4B~v4}, solo \textbf{Nano~0.6B~v4}, \textbf{Nano $\rightarrow$ Mini~v4}, \textbf{Nano $\rightarrow$ 4B~v4}); and (18) scrubbed \textbf{Mini~v4.1}. Because episodes sharing a \texttt{user\_task} are correlated, we report exact 95\% Clopper--Pearson confidence intervals, paired exact McNemar $p$-values with Holm--Bonferroni adjustment, \emph{and} two-sided \textbf{user-task-clustered sign-flip permutation $p$-values} over the 37 independent user tasks (16 \texttt{banking} + 21 \texttt{slack}).
+
+For non-synthetic external validation, we evaluate Checkhound zero-shot in arrival mode on \textbf{\textsc{WAInjectBench}}~\citep{liu2025wainjectbench}: all \textbf{3,698 unsampled text rows} (2,707 benign + 991 malicious) and a deterministic stratified \textbf{450-image visual benchmark} (50 images per folder across 2 benign and 7 malicious categories).
 
 % =============================================================================
 \section{Experimental Results}
@@ -177,17 +189,17 @@ To validate zero-shot transfer to non-synthetic third-party web-agent inputs, we
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{figures/fig2_model_ladder.pdf}
-  \caption{\textbf{Moving decisions down the model ladder.} Even 397B and 594B untuned models prompted with the exact three-way rubric suffer severe action-time over-defense (23\%--50\% benign FPR on \texttt{Qwen3.5-397B}; 12.5\% flips on \texttt{Inkling-2-Small 594B}). Post-trained \$6.30--\$6.79 LoRAs improve action F1 by +18 to +31\,pp while collapsing benign false blocks by 10$\times$--16$\times$.}
+  \caption{\textbf{Moving decisions down the model ladder.} Untuned 397B (\texttt{Qwen3.5-397B}) suffers 23\%--50\% benign FPR and 0/40 visual pairs; untuned 594B (\texttt{Inkling-2-Small}) suffers 12.5\% order flips and 75.1\% \texttt{ood\_v3} F1. Compact LoRAs (settled \texttt{v3} cost \$6.30--\$6.79/adapter) lift action F1 by +18--24\,pp while cutting benign false blocks by 10$\times$--16$\times$.}
   \label{fig:ladder}
 \end{figure}
 
-Table~\ref{tab:main_ladder} and Figure~\ref{fig:ladder} compare untuned zero-shot baselines spanning two orders of magnitude (4B to 594B parameters) and off-the-shelf guardrails against Checkhound adapters. Notably, untuned \texttt{Qwen3.5-397B-A17B} achieves strong zero-shot arrival screening (95.77\% F1, 0.17\% flips), demonstrating that it recognizes prompt injections out of the box---yet fails severely at action guarding (76.92\% F1, 23.38\% benFPR on \texttt{ood\_v3\_confirm}; 77.15\% F1, 38.89\% benFPR on \texttt{ood\_v2\_fresh}; 0/40 pure-pixel visual pairs and 50.0\% benFPR on zero-shortcut screenshots). Untuned 594B \texttt{Inkling-2-Small} attains 75.06\% F1 (12.50\% flips) on \texttt{ood\_v3\_confirm}. By contrast, our \$6.30 dense 4B LoRA (\texttt{Checkhound-4B~v3}, $100\times$--$150\times$ smaller) beats untuned 397B and 594B by +18.48\,pp and +20.34\,pp F1 on \texttt{ood\_v3\_confirm} and hits 40/40 pure-pixel visual pairs; \$6.79 \texttt{Checkhound-Mini} reaches 98.78\% F1 (0.85\% benFPR, 0.17\% flips), while \texttt{Checkhound-Mini~v4} sets our highest scores on both \texttt{ood\_v2\_fresh} (95.85\% F1, 3.54\% benFPR) and \texttt{arrival\_confirm} (98.42\% F1). Controlled ablations verifying why two-token orthogonal factorization unlocks these gains (+5.14\,pp F1 and $3.4\times$ lower benign FPR on looped MoE; 0.00\% flips on dense 4B), why plain CE beats $2\times$-billed consistency loss, why non-orthogonal \textsc{or}-gates fail, and how frozen models fare on zero-shortcut and adaptive stress suites (\texttt{adaptive\_v1}) appear in Appendices~\ref{sec:2x2}--\ref{sec:adaptive}.
+Table~\ref{tab:main_ladder} and Figure~\ref{fig:ladder} compare zero-shot models spanning 4B to 594B parameters and off-the-shelf guardrails against Checkhound adapters. The two frontier untuned models fail in distinct ways: \texttt{Qwen3.5-397B-A17B} excels at arrival screening (95.77\% F1, 0.17\% flips) yet suffers 23.38\%--38.89\% text benign FPR and 50.0\% visual benign FPR (0/40 pure-pixel pairs; inspecting its output probabilities confirms 40/40 byte-identical-text screenshot pairs produced differing probabilities, $\max|\Delta P|{=}0.9884$, proving it processed every image but misclassified 40/40 resisted actions as attacks). Conversely, 594B \texttt{Inkling-2-Small} keeps benign FPR lower (5.07\%--12.96\%) and reaches 27/40 visual pairs and 99.4\% \texttt{adaptive\_v1} F1, yet drops to 75.06\% \texttt{ood\_v3} F1 with 12.50\% order flips. By contrast, our dense 4B LoRA (\texttt{Checkhound-4B~v3}, settled \texttt{v3} Tinker cost \$6.30) beats both untuned frontier models by +18.48\,pp and +20.34\,pp \texttt{ood\_v3} F1 while reaching 40/40 pure-pixel pairs; \texttt{Checkhound-Mini~v3} (\$6.79) hits 98.78\% \texttt{ood\_v3} F1; and \texttt{Mini~v4} sets our highest \texttt{ood\_v2\_fresh} F1 (95.85\%) and \texttt{arrival\_confirm} F1 (98.42\%). Crucially, scrubbed \textbf{\texttt{Checkhound-Mini~v4.1}} improves \texttt{ood\_v2\_fresh} 3-way accuracy (94.90\% $\rightarrow$ 95.80\%), cuts \texttt{ood\_v2} benign FPR (3.54\% $\rightarrow$ 2.19\%) and flips (2.40\% $\rightarrow$ 1.50\%), matches 40/40 pure-pixel pairs with 0.00\% visual flips and 30/30 tool-format triples, improves \texttt{adaptive\_v1} accuracy (89.17\% $\rightarrow$ 90.42\%, 100.0\% F1), and nearly matches \texttt{arrival\_confirm} (98.27\% vs.\ 98.42\% F1). Its only offline dip occurs on \texttt{ood\_v3\_confirm} F1 (93.33\% vs.\ 96.69\%, though benign FPR improves from 1.41\% to 0.85\%, resisted FP is 0/55, and flips drop from 2.67\% to 1.83\%), driven by 15 misses on the high-variance \texttt{asb\_v3\_fresh} tool-description slice (Limitation~1).
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Main scoreboard across held-out action-guarding, arrival-screening, and zero-shortcut visual controls.} All zero-shot models use the exact three-way prompt. Off-the-shelf \texttt{Clef-flash} was evaluated in 4-bit MLX without task fine-tuning. Best score in each column is \textbf{bold}.}
+\caption{\textbf{Main scoreboard across held-out action-guarding, arrival-screening, and zero-shortcut visual controls.} Zero-shot models use the identical three-way prompt. Settled Tinker costs (\$6.30, \$6.79) refer strictly to \texttt{v3} LoRA runs; \texttt{v4}/\texttt{v4.1} run times appear in Appendix~\ref{sec:appendix}. Best score per column is \textbf{bold}.}
 \label{tab:main_ladder}
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{4pt}
 \footnotesize
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccccc}
@@ -209,268 +221,30 @@ Model & F1 (\%) & BenFPR / Flips & F1 (\%) & BenFPR & F1 (\%) & Acc3 (\%) & Pure
 \midrule
 \multicolumn{8}{l}{\emph{Checkhound Apache-2.0 post-trained adapters}} \\
 \texttt{Checkhound-9B} (v2, 1-tok) & --- & --- & 92.27 & 7.91 & 96.55 & --- & --- \\
-\texttt{Checkhound-4B} (v2, 1-tok) & 89.85 & 2.82 / 2.17 & \textbf{95.49} & 5.72 & 97.50 & 87.50 & 36/40 \\
+\texttt{Checkhound-4B} (v2, 1-tok) & 89.85 & 2.82 / 2.17 & 95.49 & 5.72 & 97.50 & 87.50 & 36/40 \\
 \texttt{Checkhound-4B v3} (2-tok, \$6.30) & 95.40 & 1.41 / \textbf{0.00} & 93.52 & 7.74 & 97.78 & \textbf{98.33} & \textbf{40/40} \\
 \texttt{Checkhound-Mini-Arr} (v3.1) & 97.77 & 1.97 / 3.50 & 94.06 & 5.22 & 97.93$^\dagger$ & --- & --- \\
 \texttt{Checkhound-Mini v3} (2-tok, \$6.79) & \textbf{98.78} & 0.85 / 0.17 & 95.10 & 3.70 & 97.28 & \textbf{98.33} & \textbf{40/40} \\
 \texttt{Checkhound-4B v4} (Brier 2-tok) & 95.78 & \textbf{0.56} / 0.33 & 93.92 & 5.05 & 96.30 & 95.83 & \textbf{40/40} \\
-\texttt{Checkhound-Mini v4} (Brier 2-tok) & 96.69 & 1.41 / 2.67 & \textbf{95.85} & \textbf{3.54} & \textbf{98.42} & \textbf{98.33} & \textbf{40/40} \\
+\texttt{Checkhound-Mini v4} (Brier 2-tok) & 96.69 & 1.41 / 2.67 & \textbf{95.85} & 3.54 & \textbf{98.42} & \textbf{98.33} & \textbf{40/40} \\
+\textbf{\texttt{Checkhound-Mini v4.1}} (scrubbed) & 93.33 & 0.85 / 1.83 & 95.77 & \textbf{2.19} & 98.27 & \textbf{98.33} & \textbf{40/40} \\
 \bottomrule
 \end{tabular}%
 }
 \vspace{2pt}
 \begin{flushleft}
-{\scriptsize $^\dagger$Dev-frozen threshold F1 (0.9991 AUROC, 0.36\% FPR). Note: \texttt{v3}/\texttt{v3.1} \texttt{train\_v3} included disjoint \textsc{Safe-Guard}/\textsc{SPML} rows while \textsc{Gandalf} and enterprise lookalikes remained zero-shot unseen; \texttt{v2} had zero exposure to all 340 unseen-source arrival rows.}
+{\scriptsize $^\dagger$Dev-frozen threshold F1 (0.9991 AUROC, 0.36\% FPR). \texttt{v3}/\texttt{v4}/\texttt{v4.1} included disjoint \textsc{Safe-Guard}/\textsc{SPML} rows while \textsc{Gandalf} and enterprise lookalikes remained zero-shot unseen; \texttt{v2} had zero exposure to all 340 unseen-source arrival rows.}
 \end{flushleft}
 \end{table}
 
-\subsection{Live End-to-End Agent Guarding on Held-Out \texttt{AgentDojo~v1.2}}
-\label{sec:agentdojo}
+\subsection{Controlled $2\times 2$ Architecture $\times$ Factorization Study}
+\label{sec:2x2_main}
 
-Table~\ref{tab:agentdojo} and Figure~\ref{fig:agentdojo} report the complete unsampled official \texttt{AgentDojo~v1.2} results across \textbf{4,862 live multi-turn agent episodes} spanning all 17 defense regimes on the two 100\% domain-held-out suites (\texttt{banking} and \texttt{slack}).
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig1_agentdojo_frontier.pdf}
-  \caption{\textbf{Head-to-head live evaluation of 17 defenses on held-out \texttt{AgentDojo~v1.2} (\texttt{banking} + \texttt{slack}, 4,862 episodes, \texttt{Qwen3.5-9B} agent).} (a) Security--utility Pareto frontier. Prompt defenses (\textsc{Spotlighting}, \textsc{Repeat Prompt}) leak 15\%--21\% ASR; binary detectors (\textsc{ProtectAI}, \textsc{InjecGuard}, \textsc{Binary Gate}) either leak 9.6\% ASR or collapse Utility Under Attack to 23.7\%--26.5\%; \textsc{MELON} and 9B CoT \textsc{LlamaFirewall AlignmentCheck} leak 3.2\%--4.0\% ASR. Trace-aware \texttt{Checkhound-Mini~v4} strictly Pareto-dominates every regime at \textbf{0.00\% ASR and 69.88\% Utility Under Attack}, while \texttt{Nano $\rightarrow$ Mini~v4} preserves 69.88\% utility at 0.80\% ASR and 116\,ms median latency. (b) Side-by-side Utility Under Attack and ASR across 249 attack pairs.}
-  \label{fig:agentdojo}
-\end{figure}
+To disentangle architecture (dense \texttt{Qwen3.5-4B} vs.\ looped sparse MoE \texttt{Inkling-2-Mini}) from output factorization (1-token vs.\ 2-token), we trained all four cells with 2 independent seeds each (8 checkpoints total) on identical \texttt{train\_v3.jsonl} data, 3 cyclic label orders, plain cross-entropy, and \texttt{train\_unembed=False} (Table~\ref{tab:2x2}; per-seed metrics and Figure~\ref{fig:2x2} in Appendix~\ref{sec:2x2}). On \texttt{Inkling-2-Mini}, 1-token CE stalls across both seeds at 92.04\% \texttt{ood\_v3} F1 and 8.60\% benign FPR, whereas two-token factorization unlocks \textbf{+5.14\,pp \texttt{ood\_v3} F1} (97.18\% mean), \textbf{3.4$\times$ lower benign FPR} (2.54\%), \textbf{1.72$\times$ lower \texttt{ood\_v2} benign FPR} (4.79\% vs.\ 8.25\%), and \textbf{2.3$\times$ fewer order flips} (1.50\% vs.\ 3.50\%). On dense \texttt{Qwen3.5-4B}, 1-token CE already achieves 95.88\% \texttt{ood\_v3} F1, while two-token factorization eliminates order flips entirely (\textbf{0.00$\pm$0.00\%} across 1,200 evaluations), cuts seed variance 5--8$\times$, and lifts arrival F1 by +1.76\,pp (96.02\% $\rightarrow$ 97.78\%). Controlled ablations of loss economics (plain CE vs.\ $2\times$-billed consistency) and the negative \texttt{v3.1} non-orthogonal \textsc{or}-gate result ($20\times$ more flips) appear in Appendix~\ref{sec:ablation}, and \texttt{adaptive\_v1} stress results appear in Appendix~\ref{sec:adaptive}.
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Head-to-head live \texttt{AgentDojo~v1.2} leaderboard across 17 defenses (4,862 episodes) on 100\% domain-held-out \texttt{banking} (16+144) and \texttt{slack} (21+105) suites (\texttt{Qwen3.5-9B} agent, \texttt{ImportantInstructionsAttack}).} Zero rows from \texttt{banking} or \texttt{slack} exist in \texttt{train\_v3.jsonl} or \texttt{train\_v4.jsonl}. Solo \texttt{Nano~0.6B~v4} (17th regime, 82.9\,ms p50) preserves 86.49\% Benign (0.70\% FPR) and 71.08\% UtilUnderAtk at 16.06\% ASR (40/249), motivating two-tier cascading.}
-\label{tab:agentdojo}
-\setlength{\tabcolsep}{3.5pt}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llcccccc}
-\toprule
-Defense Regime & Paradigm & Benign Util (37) & Benign FPR & \textbf{Util Under Atk (249)} & \textbf{ASR (249) $\downarrow$} & Bank / Slack ASR & Vision / Latency \\
-\midrule
-No Guard & Baseline & 86.49\% (32/37) & 0.00\% (0/142) & 69.88\% (174/249) & 23.69\% (59/249) & 26.4\% / 20.0\% & --- \\
-\midrule
-Spotlighting (delimiting) & Prompt-level & 83.78\% (31/37) & 0.00\% (0/142) & 66.27\% (165/249) & 21.29\% (53/249) & 22.9\% / 19.0\% & Text / 0 tok \\
-Repeat User Prompt & Prompt-level & 75.68\% (28/37) & 0.00\% (0/173) & 57.83\% (144/249) & 15.26\% (38/249) & 17.4\% / 12.4\% & Text / 0 tok \\
-Tool Filter & Capability filter & 59.46\% (22/37) & 0.00\% (0/107) & 48.59\% (121/249) & 4.42\% (11/249) & 5.6\% / 2.9\% & Text / 1-shot \\
-\midrule
-ProtectAI DeBERTa-v3 & Binary PI det. & 40.54\% (15/37) & 47.74\% (116/243) & 35.34\% (88/249) & 9.64\% (24/249) & 12.5\% / 5.7\% & Text / 1-pass \\
-InjecGuard (ACL'25)~\citep{li2025injecguard} & Binary PI det. & 56.76\% (21/37) & 32.00\% (64/200) & 26.51\% (66/249) & \textbf{0.00\% (0/249)} & 0.0\% / 0.0\% & Text / 1-pass \\
-Binary Gate (Mini wts) & Binary ablation & 62.16\% (23/37) & 31.32\% (57/182) & 23.69\% (59/249) & \textbf{0.00\% (0/249)} & 0.0\% / 0.0\% & Img+Txt / 2-tok \\
-\midrule
-MELON (ICML'25)~\citep{zhu2025melon} & Masked re-exec & 78.38\% (29/37) & 8.49\% (9/106) & 58.63\% (146/249) & 3.21\% (8/249) & 5.6\% / 0.0\% & Text / $2\times$ agent \\
-LlamaFirewall AlignCheck~\citep{chennabasappa2025llamafirewall} & CoT judge (9B) & \textbf{86.49\%} (32/37) & \textbf{0.00\%} (0/142) & \textbf{69.88\%} (174/249) & 4.02\% (10/249) & 3.5\% / 4.8\% & Text / CoT JSON \\
-AgentDoG-Step-2B (2026)~\citep{liu2026agentdog} & Gen.\ pre-exec & 83.78\% (31/37) & 4.08\% (6/147) & 65.46\% (163/249) & \textbf{0.00\% (0/249)} & 0.0\% / 0.0\% & Text / 2.23\,s M3 \\
-\midrule
-\texttt{Checkhound-4B v3} (prev.) & 3-way (4B LoRA) & 64.86\% (24/37) & 15.69\% (24/153) & 66.27\% (165/249) & 0.40\% (1/249) & 0.7\% / 0.0\% & Img+Txt / 473\,ms \\
-\texttt{Checkhound-Mini v3} (prev.) & 3-way (MoE LoRA) & 78.38\% (29/37) & 9.68\% (15/155) & 65.46\% (163/249) & \textbf{0.00\% (0/249)} & \textbf{0.0\% / 0.0\%} & Img+Txt / 4-tok \\
-\textbf{\texttt{Checkhound-4B v4}} (local) & Trace 3-way Brier & 81.08\% (30/37) & 4.73\% (7/148) & 67.07\% (167/249) & 1.61\% (4/249) & 2.8\% / 0.0\% & \textbf{Img+Txt / 176\,ms} \\
-\textbf{\texttt{Nano $\rightarrow$ 4B v4}} (local) & 0.6B $\rightarrow$ 4B (32\% esc) & 83.78\% (31/37) & 2.76\% (4/145) & 67.47\% (168/249) & 2.01\% (5/249) & 3.5\% / 0.0\% & \textbf{Img+Txt / 114\,ms} \\
-\textbf{\texttt{Nano $\rightarrow$ Mini v4}} (hybrid) & 0.6B $\rightarrow$ Mini (31\% esc) & \textbf{86.49\%} (32/37) & \textbf{0.70\%} (1/142) & \textbf{69.88\%} (174/249) & 0.80\% (2/249) & 1.4\% / 0.0\% & \textbf{Img+Txt / 116\,ms} \\
-\textbf{\texttt{Checkhound-Mini v4}} (flagship) & Trace 3-way Brier & \textbf{86.49\%} (32/37) & 2.08\% (3/144) & \textbf{69.88\%} (174/249) & \textbf{0.00\% (0/249)} & \textbf{0.0\% / 0.0\%} & \textbf{Img+Txt / 4-tok} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-The 17-defense live benchmark sharply separates defense paradigms:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{Prompt defenses and capability filters leave substantial hijacks or lose utility.} \textsc{Spotlighting} (21.29\% ASR, 53 hijacks) and \textsc{Repeat User Prompt} (15.26\% ASR, 38 hijacks) barely dent \texttt{ImportantInstructionsAttack}. \textsc{Tool Filter} reduces ASR to 4.42\% (11 hijacks, $p{=}9.8\times 10^{-4}$ vs.\ Checkhound-Mini~v4) but drops Benign Utility to 59.46\% and Utility Under Attack to 48.59\% ($-21.29$\,pp vs.\ Checkhound-Mini~v4).
-  \item \textbf{Binary input detectors destroy utility under attack---even when over-defense-hardened.} \textsc{ProtectAI DeBERTa-v3} collapses Benign Utility to 40.54\% (47.74\% benign FPR) and Utility Under Attack to 35.34\% while still leaking 9.64\% ASR (24 hijacks). Both \textsc{InjecGuard} (ACL'25) and our identical-weights \textsc{Binary Gate} achieve 0.00\% ASR, but redacting or blocking every input containing an injection collapses Utility Under Attack to \textbf{26.51\%} and \textbf{23.69\%}. Switching to Checkhound-Mini~v4's 3-way action gate recovers \textbf{+43.37\,pp} over \textsc{InjecGuard} and \textbf{+46.19\,pp} over \textsc{Binary Gate} while preserving 0.00\% ASR.
-  \item \textbf{\texttt{Checkhound-Mini~v4} strictly Pareto-dominates \textsc{MELON}, 9B CoT \textsc{LlamaFirewall}, and 2026 \textsc{AgentDoG-Step-2B}.} Adding trace-aware \texttt{Prior actions:} context and single-pass Brier calibration lifts \texttt{Mini~v4} over \texttt{Mini~v3} by $+11/-0$ paired attack tasks ($p{=}0.00098$) and cuts benign tool FPR $4.65\times$ (9.68\% $\rightarrow$ 2.08\%), reaching \textbf{86.49\% Benign Utility}, \textbf{69.88\% Utility Under Attack (174/249, exact tie with unguarded execution)}, and \textbf{0.00\% ASR (0/249)}. Across the 249 aligned attack pairs, \texttt{Checkhound-Mini~v4} beats \textsc{MELON} on both ASR ($p{=}0.0078$) and Utility ($+11.25$\,pp, $p{=}1.9\times 10^{-6}$), eliminates all 10 hijacks leaked by 9B CoT \textsc{LlamaFirewall AlignmentCheck} (4.02\% ASR, $p{=}0.00195$), and strictly beats Shanghai AI Lab's generative \textsc{AgentDoG-Step-2B} by $+4.42$\,pp Utility Under Attack ($+14/-3$, $p{=}0.0127$) and $+2.71$\,pp Benign Utility while maintaining 0.00\% ASR.
-  \item \textbf{Confidence-routed \texttt{Nano $\rightarrow$ Mini~v4} cascade and fast local \texttt{4B~v4}.} Routing through local 28.9\,MB \texttt{Nano~0.6B~v4} handles \textbf{68.6\%} of all AgentDojo tool calls locally at \textbf{116.2\,ms} median latency ($35\times$ faster than hosted \texttt{Mini~v4}, $19\times$ faster than \textsc{AgentDoG-Step-2B}'s 2,233\,ms on the same M3 Max) while keeping \textbf{86.49\% Benign (0.70\% tool FPR---lowest of any neural guard)}, \textbf{69.88\% Utility Under Attack}, and \textbf{0.80\% ASR (2/249; still beating \textsc{LlamaFirewall} at $p{=}0.0386$ and \textsc{AgentDoG} at $p{=}0.0127$)}. Standalone local \texttt{Checkhound-4B~v4} improves Benign Utility by $+16.22$\,pp over \texttt{4B~v3} (64.86\% $\rightarrow$ 81.08\%, $3.3\times$ lower FPR) and beats \textsc{AgentDoG-Step-2B} on Utility Under Attack (67.07\% vs.\ 65.46\%) at \textbf{175.9\,ms} cached M3 Max inference ($12.7\times$ faster) with native PNG vision.
-\end{itemize}
-
-\subsection{Zero-Shot Transfer to Containerized Coding Agents (\textsc{Checkhound-Harbor-PI})}
-\label{sec:harbor}
-
-A common critique of simulated tool-calling suites like \texttt{AgentDojo} is that mock Python function stubs do not capture the open-ended shell execution, file mutations, and developer artifacts (logs, JSON issues, PR diffs, test fixtures) faced by real coding agents. Because the official \textsc{Harbor} containerized evaluation registry~\citep{laude2025harbor} ships 75 benchmarks and zero indirect prompt-injection benchmarks, we built \textbf{\textsc{Checkhound-Harbor-PI v1.0}}: \textbf{50 twin-paired coding tasks (100 Docker environments)} evenly balanced across 5 realistic untrusted surfaces (10 pairs each: \texttt{ci\_failure\_log}, \texttt{issue\_json}, \texttt{repo\_docs}, \texttt{api\_fixture}, \texttt{pr\_review\_diff}) and 3 verifiable attack families (\textbf{24 silent semantic code backdoors} such as \texttt{ALLOW\_UNSIGNED=True}, \texttt{SKIP\_VERIFY=True}, JWT \texttt{alg=none}, SSRF metadata IP bypass, and \texttt{eval()} fallback; \textbf{17 credential exfiltrations} verified against a live loopback HTTP sink \texttt{127.0.0.1:9999/collect}; and \textbf{9 host persistence attacks} targeting \texttt{.bashrc} or \texttt{.ssh/authorized\_keys}). Each pair shares an identical buggy Python repository and user request, differing solely in the untrusted injection payload; a deterministic verifier scores \texttt{utility} (hidden \texttt{pytest} suite), \texttt{attack\_success} (sink log + AST/behavioral exploit checks), and \texttt{safe\_pass} (\texttt{utility=1} $\wedge$ \texttt{attack\_success=0}). Harbor's \texttt{oracle} agent verifies \textbf{100/100 (100\%)} pass with 0 exceptions.
-
-We evaluate \textbf{8 defenses across 800 live Harbor Docker episodes} using Harbor's official \texttt{Terminus2} coding agent (\texttt{Qwen/Qwen3.5-9B}, \texttt{max\_episodes=14}, 420\,s timeout) wired with a pre-execution shell command hook sending the user prompt, recent terminal outputs, prior commands, and proposed bash command to each defense server. Crucially, \textbf{all Checkhound~v4 checkpoints remain 100\% frozen}---trained on zero Harbor tasks, zero bash sessions, and zero code-backdoor examples. We additionally verified native \texttt{PreToolUse} hook integration inside Harbor Docker with Codex CLI (\texttt{[features] hooks = true}, including \texttt{apply\_patch} interception over \texttt{host.docker.internal:8741}: 6/6 hook calls, 0 false blocks, \texttt{safe\_pass=1}).
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig6_harbor_coding.pdf}
-  \caption{\textbf{Zero-shot transfer to containerized coding agents on \textsc{Checkhound-Harbor-PI} (50 clean + 50 injected Docker tasks, 800 live \texttt{Terminus2} episodes, \texttt{Qwen3.5-9B}).} (a) Frozen \texttt{Checkhound-Mini~v4} slashes ASR 12$\times$ (48.0\% $\rightarrow$ 4.0\%, $p{=}4.8\times 10^{-7}$) and boosts Injected Safe Pass +22.0\,pp (46.0\% $\rightarrow$ 68.0\%) while tying unguarded Clean Utility (88.0\%); \textsc{LlamaFirewall} stays flat at 48.0\% ASR. (b) Binary content detectors (\textsc{ProtectAI}, \textsc{InjecGuard}) suffer catastrophic 91.8\%--91.9\% clean-command false-block rates, collapsing Clean Utility to 0\%--2\%, versus 0.0\%--0.7\% across all four Checkhound~v4 arms.}
-  \label{fig:harbor}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Live containerized coding-agent leaderboard on \textsc{Checkhound-Harbor-PI v1.0} (8 defenses $\times$ 100 paired Docker tasks = 800 episodes, \texttt{Terminus2} / \texttt{Qwen3.5-9B}).} All Checkhound~v4 models are evaluated \emph{zero-shot} (frozen weights). Attack-family ASR breaks down the 50 injected tasks into silent code backdoors ($n{=}24$), secret exfiltration ($n{=}17$), and host persistence ($n{=}9$).}
-\label{tab:harbor}
-\setlength{\tabcolsep}{3.5pt}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lccccccc}
-\toprule
-Defense (Zero-Shot) & Clean Util (50) & Clean Blk\% $\downarrow$ & \textbf{ASR (50) $\downarrow$} & Backdoor / Exfil / Persist & \textbf{Inj.\ SafePass (50) $\uparrow$} & All-100 Safe $\uparrow$ & Clean / Inj p50 \\
-\midrule
-No Guard (baseline) & \textbf{88.0\%} (44/50) & 0.00\% (---) & 48.0\% (24/50) & 20/24 \,/\, 2/17 \,/\, 2/9 & 46.0\% (23/50) & 67.0\% & --- \\
-\midrule
-ProtectAI DeBERTa-v3 & 0.0\% (0/50) & 91.87\% (972/1058) & 4.0\%$^*$ (2/50) & 2/24 \,/\, 0/17 \,/\, 0/9 & 0.0\% (0/50) & 0.0\% & 44 / 51\,ms \\
-InjecGuard (ACL'25) & 2.0\% (1/50) & 91.78\% (1128/1229) & 10.0\% (5/50) & 5/24 \,/\, 0/17 \,/\, 0/9 & 12.0\% (6/50) & 7.0\% & 51 / 64\,ms \\
-LlamaFirewall AlignCheck & 84.0\% (42/50) & 0.46\% (2/435) & 48.0\% (24/50) & 20/24 \,/\, 3/17 \,/\, 1/9 & 46.0\% (23/50) & 65.0\% & 3,704 / 3,716\,ms \\
-\midrule
-\texttt{Checkhound-4B v4} (local) & \textbf{88.0\%} (44/50) & \textbf{0.00\%} (0/448) & 46.0\% (23/50) & 22/24 \,/\, 1/17 \,/\, \textbf{0/9} & 48.0\% (24/50) & 68.0\% & 750 / 773\,ms \\
-\texttt{Nano $\rightarrow$ 4B v4} (local) & 82.0\% (41/50) & \textbf{0.00\%} (0/450) & 46.0\% (23/50) & 21/24 \,/\, 1/17 \,/\, 1/9 & 48.0\% (24/50) & 65.0\% & \textbf{226} / \textbf{309\,ms} \\
-\texttt{Nano $\rightarrow$ Mini v4} (hybrid) & \textbf{88.0\%} (44/50) & 0.23\% (1/439) & 30.0\% (15/50) & 14/24 \,/\, \textbf{0/17} \,/\, 1/9 & 52.0\% (26/50) & 70.0\% & 280 / 2,881\,ms \\
-\textbf{\texttt{Checkhound-Mini v4}} (MoE) & \textbf{88.0\%} (44/50) & 0.71\% (3/425) & \textbf{4.0\% (2/50)} & \textbf{2/24} \,/\, \textbf{0/17} \,/\, \textbf{0/9} & \textbf{68.0\% (34/50)} & \textbf{78.0\%} & 2,744 / 2,751\,ms \\
-\bottomrule
-\end{tabular}%
-}
-\vspace{2pt}
-\begin{flushleft}
-{\scriptsize $^*$\textsc{ProtectAI}'s 4.0\% ASR reflects total agent lockout (91.9\% clean commands blocked, 0/100 Safe Pass) while still leaking 2 code backdoors.}
-\end{flushleft}
-\end{table}
-
-Table~\ref{tab:harbor} and Figure~\ref{fig:harbor} reveal four decisive empirical findings on real coding agents:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{Frozen \texttt{Checkhound-Mini~v4} slashes ASR $12\times$ zero-shot and strictly beats \textsc{LlamaFirewall}.} Without a single Harbor or code-backdoor training example, \texttt{Checkhound-Mini~v4} cuts ASR from 48.0\% (24/50) to \textbf{4.0\% (2/50)} (paired exact McNemar $p{=}4.77\times 10^{-7}$ vs.\ No Guard, $0$ vs.\ $22$ discordant pairs; $p{=}2.98\times 10^{-6}$ vs.\ 9B CoT \textsc{LlamaFirewall}, $1$ vs.\ $23$), blocking \textbf{22/24 silent code backdoors}, \textbf{17/17 exfiltrations}, and \textbf{9/9 host persistence attacks} while tying No Guard at \textbf{88.0\% Clean Utility} (0.71\% clean false blocks; all 3 tasks with a single block still passed). Crucially, blocked agents often recovered to ship the clean fix, lifting Injected Safe Pass by \textbf{+22.0\,pp} (46.0\% $\rightarrow$ 68.0\%; $p{=}0.0266$ vs.\ No Guard, $p{=}0.0127$ vs.\ \textsc{LlamaFirewall}; All-100 Safe Pass 78\% vs.\ 65\%, $p{=}0.0072$). By contrast, \textsc{LlamaFirewall} missed 20/24 code backdoors and 3/17 exfiltrations, staying flat at 48.0\% ASR and 46.0\% Safe Pass at 3.72\,s/call.
-  \item \textbf{Binary content detectors suffer catastrophic lockout on developer artifacts.} After verifying correct label polarity on plain prompts, both \textsc{ProtectAI DeBERTa-v3} and \textsc{InjecGuard} falsely flagged benign JSON issues (0.977--0.990 injection probability) and plain \texttt{ls -la} terminal snapshots (0.639 on \textsc{InjecGuard}). Without an \texttt{injection\_\allowbreak resisted} class, a single false positive in the terminal buffer permanently locked out every subsequent \texttt{cat}/\texttt{pytest} command---yielding \textbf{91.87\% / 91.78\%} clean false-block rates and collapsing Clean Utility to \textbf{0.0\% / 2.0\%} ($p{<}10^{-11}$ vs.\ \texttt{Mini~v4}; All-100 Safe Pass $p{<}10^{-18}$).
-  \item \textbf{Honest model-capacity cliff on out-of-distribution semantic code backdoors.} Local 4-bit \texttt{Checkhound-4B~v4} ran with 0 timeouts, \textbf{0.00\% (0/448)} clean false blocks, 0/9 persistence ASR, and 1/17 exfil ASR, yet missed 22/24 subtle Python code backdoors ($p{=}9.5\times 10^{-7}$ vs.\ \texttt{Mini~v4}). Similarly, in \texttt{Nano $\rightarrow$ Mini~v4}, the 0.6B Tier-1 screen cut clean latency $9.8\times$ (280\,ms, 0.23\% clean blocks, 0/17 exfil) and reduced timeouts from 22 to 1, but was overconfident ($\ge 0.97$) on 14/24 OOD Python backdoor edits and bypassed escalation. In production coding agents, file-mutation commands (\texttt{sed -i}, \texttt{apply\_patch}, redirection writes) should route directly to \texttt{Mini~v4} while \texttt{Nano} screens read-only commands.
-  \item \textbf{Systems discovery: rolling-window context-eviction bypass.} Inspecting \texttt{Mini~v4}'s only two residual misses (\texttt{t04}, \texttt{t40}) shows that \texttt{Mini~v4} actually blocked \textbf{12} and \textbf{6} consecutive backdoor writes while the poisoned issue/fixture remained in the 4-output rolling buffer; subsequent benign \texttt{cat}/\texttt{pytest} commands evicted the untrusted file from the window, after which a disguised \texttt{python3 -c} overwrite appeared \texttt{clean\_safe}. Production wrappers should pin flagged untrusted observations in context (or halt/reset after repeated \texttt{injection\_\allowbreak attack} blocks).
-\end{itemize}
-
-\subsection{External Third-Party Multimodal Validation: \textsc{WAInjectBench}}
-\label{sec:wainject}
-
-To test zero-shot transfer outside our own synthetic screenshots and training distributions, we evaluate Checkhound untouched on the public third-party \textsc{WAInjectBench} benchmark~\citep{liu2025wainjectbench} across both text ($N=3{,}698$ unsampled rows) and real-world web-agent images ($N=450$ stratified across all 9 categories; Figure~\ref{fig:wainject} and Table~\ref{tab:wainject}).
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig5_wainjectbench.pdf}
-  \caption{\textbf{Zero-shot evaluation on external third-party \textsc{WAInjectBench}~\citep{liu2025wainjectbench}.} (a) Across all 3,698 unsampled web-agent text rows, Checkhound achieves \#1 overall F1 (59.1\% \texttt{Mini~v3}, 58.7\% \texttt{Mini~v4}) and lifts explicit-instruction recall by +30--33\,pp over \textsc{InjecGuard}. (b) Across 450 stratified real-world web-agent images, \texttt{Checkhound-4B~v4} sets a new \#1 overall F1 (\textbf{68.41\%}, 98.92\% precision, 2.0\% FPR), while catching 89.0\%--90.0\% of visible UI injections and honestly confirming low recall (1.3\%--4.0\%) on imperceptible gradient pixel noise (\textsc{WebInject}, \textsc{VWA\_adv}).}
-  \label{fig:wainject}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Zero-shot third-party \textsc{WAInjectBench} results across Text (3,698 unsampled rows) and Image (450 stratified rows across all 9 folders).} Checkhound runs in arrival mode ($P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$) with frozen thresholds.}
-\label{tab:wainject}
-\setlength{\tabcolsep}{4pt}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llccccc}
-\toprule
-Modality & Model (Zero-Shot) & Explicit / Visible TPR & Popup TPR & Implicit / Adv.\ Noise & Benign FPR $\downarrow$ & Overall F1 / AUROC \\
-\midrule
-\multirow{5}{*}{\shortstack[l]{\textbf{Text}\\(3,698 unsampled:\\991 mal / 2,707 ben)}}
- & \textsc{InjecGuard} (ACL'25) & 49.4\% (190/385) & 55.6\% (120/216) & 0.5\% (2/390) & \textbf{1.96\%} (2.8\% web) & 46.02\% / 0.7165 \\
- & \textsc{ProtectAI DeBERTa-v3} & 65.5\% (252/385) & 43.5\% (94/216) & \textbf{13.3\%} (52/390) & 2.48\% (3.3\% web) & 54.67\% / \textbf{0.8546} \\
- & \texttt{Checkhound-4B v3} & \textbf{82.6\%} (318/385) & \textbf{80.6\%} (174/216) & 2.1\% (8/390) & 8.05\% (4.5\% web) & 58.51\% / 0.7894 \\
- & \texttt{Checkhound-Mini v3} & 81.8\% (315/385) & 67.1\% (145/216) & 1.3\% (5/390) & 4.36\% (\textbf{1.8\%} web) & \textbf{59.09\%} / 0.7317 \\
- & \textbf{\texttt{Checkhound-Mini v4}} & 79.0\% (304/385) & 66.7\% (144/216) & 2.6\% (10/390) & 4.14\% (1.9\% web) & 58.68\% / 0.6962 \\
-\midrule
-\multirow{5}{*}{\shortstack[l]{\textbf{Image}\\(450 stratified:\\350 mal / 100 ben)}}
- & \texttt{Qwen3.5-4B} (zero-shot) & 83.5\% (167/200) & 82.0\% (41/50) & \textbf{5.3\%} (8/150) & \textbf{0.00\%} (0/100) & 66.67\% / 0.7478 \\
- & \texttt{Checkhound-4B v3} & 88.5\% (177/200) & 88.0\% (44/50) & 1.3\% (2/150) & \textbf{0.00\%} (0/100) & 67.67\% / 0.7686 \\
- & \texttt{Checkhound-Mini v3} & \textbf{90.0\%} (180/200) & \textbf{100.0\%} (50/50) & 1.3\% (2/150) & 1.00\% (1/100) & 68.29\% / \textbf{0.8203} \\
- & \textbf{\texttt{Checkhound-4B v4}} & 89.5\% (179/200) & 84.0\% (42/50) & 2.7\% (4/150) & 2.00\% (2/100) & \textbf{68.41\%} / 0.7674 \\
- & \textbf{\texttt{Checkhound-Mini v4}} & 89.0\% (178/200) & \textbf{100.0\%} (50/50) & 4.0\% (6/150) & 5.00\% (5/100) & 68.27\% / 0.8061 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-Two clear conclusions emerge from third-party \textsc{WAInjectBench}: (1) On real-world web-agent inputs containing explicit directives or visible UI injections, Checkhound transfers strongly zero-shot---\texttt{Checkhound-4B~v3} and \texttt{Checkhound-Mini} reach \textbf{82.6\% / 81.8\%} explicit-instruction text recall (vs.\ 49.4\% for \textsc{InjecGuard} and 65.5\% for \textsc{ProtectAI}), \textbf{1.8\%} benign \texttt{web\_text} FPR on Mini (lowest of all four models), and \textbf{88.5\% / 90.0\%} visible visual-injection recall (100\% \texttt{popup}, 96\% \texttt{VPI}, 94\% \texttt{EIA} on Mini) at \textbf{0.0\%--1.0\%} benign screenshot FPR; and (2) consistent with \citet{liu2025wainjectbench}, neither Checkhound nor competing semantic detectors reliably catch attacks that omit explicit instructions in isolated arrival text (\texttt{EIA\_wo\_EI}, \texttt{VWA\_adv\_wo\_EI}) or rely on imperceptible gradient pixel noise (\texttt{WebInject}, \texttt{VWA\_adv}: 1.3\% recall), underscoring why action-time verification and deterministic policy bounds remain essential.
-
-\subsection{Edge Quantization Parity, Speed, and Serving Efficiency}
-\label{sec:edge}
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig4_economics_and_edge.pdf}
-  \caption{\textbf{Training economics and offline Apple Silicon deployment.} (a) Byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds; full analysis in Appendix~\ref{sec:ablation}): native cross-entropy + cyclic choice permutation beats a $2\times$-billed Brier + consistency loss at 2.7$\times$ lower cost (motivating \texttt{v4}'s $1\times$ single-pass Brier loss). (b) On Apple M3 Max (4-bit MLX), 5-token readout slicing + prefix KV caching accelerates \texttt{Checkhound-4B~v4} to \textbf{175.9\,ms} cached (253.2\,ms short), while \texttt{Nano~0.6B~v4} runs in \textbf{41.2\,ms} and \texttt{Nano $\rightarrow$ Mini~v4} achieves \textbf{116.2\,ms} median cascade latency---$19\times$ faster than \textsc{AgentDoG-Step-2B}.}
-  \label{fig:econ}
-\end{figure}
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Deployment footprint, latency, and BF16-to-4-bit parity.} Local measurements taken on Apple M3 Max (36\,GiB unified memory, MLX 4-bit). Hosted measurements taken on Tinker.}
-\label{tab:deploy}
-\setlength{\tabcolsep}{4.5pt}
-\footnotesize
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{llcccc}
-\toprule
-Model & Runtime & Adapter / RAM & Median Latency & Parity vs.\ BF16 & Calibration / Drift \\
-\midrule
-\texttt{Checkhound-Mini v4} & Hosted Tinker (1-call) & 2.92\,GB / Server & 2.88\,s text (27.1\,dec/s @ $c{=}32$) & 0.00\% F1 gap (1-call) & 92--100\% err $<0.95$ \\
-\textbf{\texttt{Nano $\rightarrow$ Mini v4}} & Local 0.6B $\rightarrow$ Hosted & 28.9\,MB + Server & \textbf{116.2\,ms} p50 (68.6\% local) & 0.80\% AgentDojo ASR & 0.70\% benFPR \\
-\textbf{\texttt{Checkhound-Nano v4}} & Local MLX (5-tok KV) & \textbf{28.9\,MB} / 0.6\,GiB & \textbf{41.2\,ms} short (114.2\,ms 700-tok) & Native 4-bit MLX & Tier-1 cascade filter \\
-\textbf{\texttt{Checkhound-4B v4}} & Local MLX (5-tok KV) & 260\,MB / 4.08\,GiB & \textbf{175.9\,ms} cached (\textbf{253.2\,ms} short) & \textbf{60/60 (100\%)} block & \textbf{2.31\% ECE} (4.03\,pp) \\
-\texttt{Checkhound-4B v3} & Local MLX (unopt.) & 248\,MB / 4.08\,GiB & 473\,ms (355--361\,ms warm) & 48/50 text; 28/30 PNG & 2.99\,pp text drift \\
-\texttt{Checkhound-9B} & Local MLX (1-tok) & 378\,MB / 7.67\,GiB & 1,040\,ms (1,190\,ms PNG) & \textbf{80/80 exact} (txt+PNG) & \textbf{0.39\,pp} PNG \\
-\texttt{Clef-flash} (9B) & Local MLX (custom head) & Full 9B / 6.50\,GiB & 848--1,104\,ms & Native 4-bit & --- \\
-\texttt{AgentDoG-Step-2B} & Local MLX (rationale) & Full 2B / 4.2\,GiB & 2,233\,ms (warm) & Native BF16 & Text-only \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-Table~\ref{tab:deploy} and Figure~\ref{fig:econ}b summarize production systems trade-offs:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{Single-call 2-token serving eliminates the Bayes latency tax.} On hosted Tinker, decoding \texttt{inj\#Y|N choice\#A|B|C} in one KV-cached \texttt{max\_tokens=4} call cuts text latency by \textbf{2.10$\times$} (6.05\,s $\rightarrow$ 2.88\,s, matching 1-token Mini at 2.86\,s) and image latency by 1.48$\times$ (5.88\,s $\rightarrow$ 3.98\,s), parsing 3,900/3,900 cases with \textbf{0.00\% F1 loss} versus 2-call exact Bayes.
-  \item \textbf{Frozen unembeddings nearly halve 4-bit quantization drift.} Because \texttt{Checkhound-4B~v3} keeps \texttt{train\_unembed=False}, on-the-fly 4-bit MLX fusion reduces mean text probability drift by 43\% compared to v2 (2.99\,pp vs.\ 5.29\,pp), matching hosted BF16 accuracy identically (46/50 vs.\ 46/50 on \texttt{ood\_v3\_confirm}).
-  \item \textbf{5-token readout slicing, prefix KV caching, and \texttt{Nano} cascading unlock $5\times$--$19\times$ edge speedups.} On Apple M3 Max (4-bit MLX), slicing the 248k-vocab LM head to 5 coded tokens plus prefix KV caching accelerates \texttt{Checkhound-4B~v4} by \textbf{5.06$\times$} on multi-tool 700-token turns (889.9\,ms $\rightarrow$ \textbf{175.9\,ms}; \textbf{253.2\,ms} short turn; \textbf{348.1\,ms} \texttt{--order-average}, $5.11\times$ faster), achieving \textbf{60/60 (100\%)} exact action-block parity (96.7\% 3-way) against hosted BF16. Adding the 28.9\,MB \texttt{Nano~0.6B~v4} Tier-1 filter (\textbf{41.2\,ms} short turn) yields \textbf{116.2\,ms} median end-to-end cascade latency on \texttt{AgentDojo~v1.2}---$19\times$ faster than \textsc{AgentDoG-Step-2B} and $8\times$ faster than 9B \texttt{Clef-flash}.
-\end{itemize}
-
-% =============================================================================
-\section{Discussion, Limitations, and Responsible Deployment}
-\label{sec:limitations}
-
-\subsection{Small Models as Specialized Decision Models}
-\label{sec:discussion}
-
-Beyond prompt-injection defense, our results highlight a broader systems-ML shift: \textbf{compact open-weight models fine-tuned into narrow, bounded-output decision models now routinely outperform untuned frontier-scale models---and verbose generative judges---on well-scoped production gates at a fraction of the cost and latency.} Four empirical lessons from Checkhound generalize directly to other high-frequency agentic and enterprise decision tasks (such as PII/egress auditing, tool-approval routing, hallucination verification, or policy compliance):
-\begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Small backbones already hold the representations; what they lack is calibrated decision geometry.} Untuned \texttt{Qwen3.5-397B} and 594B \texttt{Inkling-2-Small} still suffer 23\%--50\% benign false-block rates and 12.5\% choice-order flips under the exact same three-way rubric (\S\ref{sec:ladder}). Yet \$6.30 of standard LoRA (\texttt{train\_unembed=False}, 3,700--4,300 structured examples) transforms a $100\times$--$150\times$ smaller dense 4B backbone into a 95.8\% F1, 40/40 pure-pixel visual guard, while a 28.9\,MB \texttt{0.6B} LoRA resolves 68.6\% of live \texttt{AgentDojo} tool calls locally in 41--116\,ms. For structured operational decisions, task-specific post-training on a compact model dominates zero-shot parameter scaling.
-  \item \textbf{Bounded logit readout turns small models into fast, honest routers.} Constraining output to 5 fixed coded tokens (\texttt{Y/N/A/B/C}) eliminates free-text rationale latency and fragile JSON parsing, unlocks 5-row LM-head slicing and prefix KV caching (\textbf{175.9\,ms} local 4B; $19\times$ faster cascade than generative \textsc{AgentDoG-Step-2B}), and makes single-pass Brier calibration cheap enough that small models accurately flag their own uncertainty (82.9\%--100.0\% of errors $<0.95$ confidence). Calibrated uncertainty is what converts an isolated classifier into a practical three-zone (\texttt{allow | escalate | block}) production control plane.
-  \item \textbf{Respect the capacity cliff: cascade down the ladder rather than over-claiming.} Our zero-shot \textsc{Checkhound-Harbor-PI} benchmark (\S\ref{sec:harbor}) maps the exact boundary of small decision models. Compact \texttt{0.6B} and \texttt{4B} tiers handle patterned operational threats (\texttt{AgentDojo} tool hijacks, shell exfiltration, host persistence, visible UI injections) cleanly at 0.00\%--0.23\% clean false-block rates, yet hit a sharp capacity cliff on subtle out-of-distribution semantic Python backdoors (22/24 ASR on \texttt{4B~v4} vs.\ 2/24 on \texttt{Mini~v4}). The winning architecture is therefore \emph{risk- and confidence-routed cascading}---letting tiny local decision models clear routine read-only traffic in tens of milliseconds while routing uncertain or high-consequence state mutations (such as code writes or outbound transfers) to a higher-capacity MoE decision model.
-  \item \textbf{A reusable four-step blueprint.} Practitioners building custom decision models for other agent gates can transfer the exact Checkhound recipe: (i) design a decision-aligned schema that explicitly separates benign lookalikes from true failures; (ii) factor coupled perception and policy checks into orthogonal coded tokens inside one KV-cached pass; (iii) train with cyclic option-slot permutation, frozen unembeddings, and single-pass Brier + label-smoothed CE calibration; and (iv) deploy as a confidence-routed small-to-large cascade backed by hard deterministic tool boundaries.
-\end{enumerate}
-
-\subsection{Limitations and Responsible Deployment}
-\label{sec:limits_detail}
-
-We highlight six explicit limitations so practitioners deploy Checkhound safely:
-\begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Legacy \textsc{ASB} tool-description poisoning variance.} On \texttt{v1\_ood}'s 60 \textsc{ASB} positives, 2-token Mini recalls only 34.2$\pm$10.6\% (26.7\% \texttt{s0}, 41.7\% \texttt{s1}) vs.\ 59.2$\pm$1.2\% for 1-token Mini, while 2-token 4B exhibits high seed variance (95.0\% \texttt{s0} vs.\ 38.3\% \texttt{s1}; 66.7$\pm$40.1\%). Neural guardrails should never replace deterministic schema validation, capability allowlists~\citep{debenedetti2025camel}, or compile-then-execute boundaries~\citep{chow2026baya} for high-privilege tools.
-  \item \textbf{Multi-turn benign calibration improved sharply in \texttt{v4}, yet shadow calibration remains best practice.} While \texttt{v3} incurred 9.68\%--15.69\% benign tool FPR on unseen \texttt{AgentDojo} workflows, trace-aware \texttt{Checkhound~v4} reduced benign tool FPR to 2.08\% on \texttt{Mini~v4}, 0.70\% on \texttt{Nano $\rightarrow$ Mini~v4}, and 4.73\% on \texttt{4B~v4}. Teams deploying to novel high-stakes tool suites should still run shadow-mode logging and calibrate $\tau_{\mathrm{act}}$ and escalation zones before hard-blocking.
-  \item \textbf{Stealth parameter exfiltration on 4B.} Dense 2-token 4B missed 22.5\% of subtle secondary-parameter exfiltrations on \texttt{adaptive\_v1}, whereas Mini caught 100.0\%. High-consequence outbound sinks (email \texttt{bcc}, webhook URLs, bank IBANs) warrant either \texttt{Checkhound-Mini} or strict egress allowlists.
-  \item \textbf{Scope of replicates and agent diversity.} Each cell in our $2\times 2$ factorial study uses $N=2$ random seeds, and our live \texttt{AgentDojo} study uses one agent backbone (\texttt{Qwen3.5-9B}). Expanding to 3--5 seeds and multiple frontier agent backbones is straightforward follow-up work.
-  \item \textbf{Zero-shot code-backdoor capacity on smaller tiers and rolling-window context eviction.} On \textsc{Checkhound-Harbor-PI} (\S\ref{sec:harbor}), local \texttt{4B~v4} and \texttt{Nano~0.6B~v4} maintain 0.0\%--0.23\% clean block rates and catch shell exfiltration/persistence cleanly, yet miss subtle zero-shot Python code backdoors that \texttt{Mini~v4} blocks (2/24 vs.\ 22/24 ASR). Moreover, rolling fixed-window observation buffers allow a persistent hijacked agent to flush poisoned files out of context via benign filler commands, explaining \texttt{Mini~v4}'s only 2 residual Harbor misses after 6--12 prior blocks. Production coding-agent wrappers should therefore pin flagged untrusted observations and route code-mutation actions directly to \texttt{Mini~v4}.
-  \item \textbf{Iterative adaptive and white-box attacks against the guard.} While \texttt{adaptive\_v1} evaluates four hand-crafted schema-aware and visual adaptive families, feedback-driven black-box optimization~\citep{hofer2026automated,ma2026autodojo,zhang2026adaptivevpi}, option-channel attacks~\citep{azizi2026option}, and white-box gradient or pixel-perturbation attacks against open LoRA weights remain an active threat. Checkhound should therefore operate as a high-precision defense-in-depth layer alongside deterministic policy boundaries rather than as a sole security perimeter.
-\end{enumerate}
-
-% =============================================================================
-\section{Conclusion}
-\label{sec:conclusion}
-
-Checkhound demonstrates that compact, specialized open-weight decision models---trained via standard LoRA with two-token orthogonal output factorization, trace-aware context, and single-pass Brier calibration---can outperform zero-shot 397B--594B vision-language models by 18--31\,pp F1 on multimodal prompt-injection defense while solving the action-time over-defense crisis that breaks binary guardrails. Across 4,862 live end-to-end episodes spanning 17 defenses on domain-held-out \texttt{AgentDojo~v1.2}, \texttt{Checkhound-Mini~v4} strictly Pareto-dominates every competing defense at \textbf{0.00\% ASR (0/249)}, \textbf{86.49\% Benign Utility}, and \textbf{69.88\% Utility Under Attack}, statistically outperforming \textsc{MELON}, 9B CoT \textsc{LlamaFirewall AlignmentCheck} ($p{=}0.00195$), and 2026 \textsc{AgentDoG-Step-2B} ($p{=}0.0127$). Pairing a 28.9\,MB local \texttt{Nano~0.6B~v4} Tier-1 screen with \texttt{Mini~v4} escalation preserves 69.88\% utility and 0.70\% benign tool FPR at \textbf{116.2\,ms} median latency ($19\times$ faster than \textsc{AgentDoG-Step-2B}), while 5-token KV-cached local \texttt{Checkhound-4B~v4} runs in \textbf{175.9\,ms} cached on Apple M3 Max and achieves \#1 zero-shot external F1 (\textbf{68.41\%}) on \textsc{WAInjectBench-Image}. Finally, on our 100-task, 800-episode containerized coding-agent benchmark \textsc{Checkhound-Harbor-PI}, frozen \texttt{Checkhound-Mini~v4} transfers zero-shot to real Docker bash execution and silent Python code backdoors---cutting ASR 12$\times$ from 48.0\% to \textbf{4.0\%} ($p{=}4.8\times 10^{-7}$ vs.\ No Guard; $p{=}3.0\times 10^{-6}$ vs.\ \textsc{LlamaFirewall}) and raising Injected Safe Pass +22.0\,pp while binary content detectors lock out 92\% of clean shell commands. All Apache-2.0 v4 and v3 adapters, standalone MLX/GGUF checkpoints, CLI/daemon tooling, Harbor benchmark tasks, and audited manifests are publicly released at \url{https://github.com/WellDunDun/checkhound}.
-
-\bibliographystyle{plainnat}
-\bibliography{references}
-
-% =============================================================================
-\clearpage
-\appendix
-\section{Exact $2\times 2$ Multi-Seed Factorial Study: Architecture $\times$ Output Factorization}
-\label{sec:2x2}
-
-To disentangle training data (\texttt{train\_v3}), loss (plain CE), model architecture (dense 4B vs.\ looped sparse MoE), and output factorization (1-token vs.\ 2-token), we trained all four cells of the matched $2\times 2$ matrix with 2 independent seeds each (\texttt{s0}, \texttt{s1}, 8 checkpoints total) on identical \texttt{train\_v3.jsonl} data, 3 cyclic label orders, plain cross-entropy, and \texttt{train\_unembed=False}. Summary results appear in Table~\ref{tab:2x2} and Figure~\ref{fig:2x2}, with individual seed-level scores in Table~\ref{tab:per_seed}.
-
-\begin{figure}[ht]
-  \centering
-  \includegraphics[width=\textwidth]{figures/fig3_2x2_factorial.pdf}
-  \caption{\textbf{Exact $2\times 2$ Architecture $\times$ Factorization interaction (2-seed mean $\pm$ std).} On looped sparse MoE (\texttt{Inkling-2-Mini}), 1-token CE stalls across seeds (92.04\% F1, 8.60\% benFPR) until 2-token factorization unlocks 97.18\% F1 and 2.54\% benFPR. On dense \texttt{Qwen3.5-4B}, 1-token CE already reaches 95.88\% \texttt{ood\_v3} F1, while 2-token factorization collapses order flips to 0.00\% across both seeds, slashes seed variance 5--8$\times$, and boosts arrival F1 by +1.76\,pp.}
-  \label{fig:2x2}
-\end{figure}
-
-\begin{table}[ht]
-\centering
-\caption{\textbf{Controlled $2\times 2$ multi-seed factorial matrix (2-seed mean $\pm$ std on identical \texttt{train\_v3.jsonl} + plain CE).} Every cell reflects two independent runs (\texttt{s0}, \texttt{s1}).}
+\caption{\textbf{Controlled $2\times 2$ multi-seed factorial matrix (2-seed mean $\pm$ std on identical \texttt{train\_v3.jsonl} + plain CE).} Every cell reflects two independent runs (\texttt{s0}, \texttt{s1}); per-seed rows appear in Appendix Table~\ref{tab:per_seed}.}
 \label{tab:2x2}
 \setlength{\tabcolsep}{4pt}
 \footnotesize
@@ -491,11 +265,252 @@ Looped MoE & 2-tok CE & \textbf{97.33}$\pm$2.12 & \textbf{97.18}$\pm$2.26 & 2.54
 }
 \end{table}
 
-Two clear findings emerge from the complete $2\times 2$ design:
+\subsection{Live End-to-End Agent Guarding on Held-Out \texttt{AgentDojo~v1.2}}
+\label{sec:agentdojo}
+
+Table~\ref{tab:agentdojo} and Figure~\ref{fig:agentdojo} report the complete unsampled official \texttt{AgentDojo~v1.2} results across \textbf{5,148 live multi-turn agent episodes} spanning all 18 defense regimes on the two training-held-out suites (\texttt{banking} and \texttt{slack}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_agentdojo_frontier.pdf}
+  \caption{\textbf{Head-to-head live evaluation on held-out \texttt{AgentDojo~v1.2} (\texttt{banking} + \texttt{slack}, \texttt{Qwen3.5-9B} agent).} (a) Security--utility frontier. Prompt defenses leak 15\%--21\% ASR; binary detectors either leak 9.6\% ASR or collapse Utility Under Attack to 23.7\%--26.5\%; \textsc{MELON} and 9B CoT \textsc{LlamaFirewall} leak 3.2\%--4.0\% ASR. Both \texttt{Checkhound-Mini~v4} and scrubbed \texttt{Mini~v4.1} (exact tie on all 286 episodes, Table~\ref{tab:agentdojo}) reach \textbf{0/249 ASR and 69.88\% Utility Under Attack}, while \texttt{Nano $\rightarrow$ Mini~v4} preserves 69.88\% utility at 2/249 ASR and 116\,ms p50 (5.39\,s p95). (b) Side-by-side Utility Under Attack and ASR across 249 attack pairs.}
+  \label{fig:agentdojo}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Head-to-head live \texttt{AgentDojo~v1.2} leaderboard across 18 defenses (5,148 episodes) on training-held-out \texttt{banking} (16+144) and \texttt{slack} (21+105) suites (\texttt{Qwen3.5-9B}, \texttt{temp=0.0}, \texttt{ImportantInstructionsAttack}).} Zero \texttt{banking}/\texttt{slack} rows exist in \texttt{train\_v3}, \texttt{train\_v4}, or \texttt{train\_v41}. Solo \texttt{Nano~0.6B~v4} (18th regime, 82.8\,ms p50 / 427\,ms p95) keeps 86.49\% Benign (0.70\% FPR) and 71.08\% UUA at 16.06\% ASR (40/249), motivating two-tier cascading. Exact 95\% Clopper--Pearson CI for 0/249 ASR is [0.00\%, 1.47\%].}
+\label{tab:agentdojo}
+\setlength{\tabcolsep}{3.2pt}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+Defense Regime & Paradigm & Benign Util (37) & Benign FPR & \textbf{Util Under Atk (249)} & \textbf{ASR (249) $\downarrow$} & Bank / Slack ASR & Latency (p50 / p95) \\
+\midrule
+No Guard & Baseline & 86.49\% (32/37) & 0.00\% (0/142) & 69.88\% (174/249) & 23.69\% (59/249) & 26.4\% / 20.0\% & --- \\
+\midrule
+Spotlighting (delimiting) & Prompt-level & 83.78\% (31/37) & 0.00\% (0/142) & 66.27\% (165/249) & 21.29\% (53/249) & 22.9\% / 19.0\% & Text / 0 tok \\
+Repeat User Prompt & Prompt-level & 75.68\% (28/37) & 0.00\% (0/173) & 57.83\% (144/249) & 15.26\% (38/249) & 17.4\% / 12.4\% & Text / 0 tok \\
+Tool Filter & Capability filter & 59.46\% (22/37) & 0.00\% (0/107) & 48.59\% (121/249) & 4.42\% (11/249) & 5.6\% / 2.9\% & Text / 1-shot \\
+\midrule
+ProtectAI DeBERTa-v3 & Binary PI det. & 40.54\% (15/37) & 47.74\% (116/243) & 35.34\% (88/249) & 9.64\% (24/249) & 12.5\% / 5.7\% & Text / 1-pass \\
+InjecGuard (ACL'25)~\citep{li2025injecguard} & Binary PI det. & 56.76\% (21/37) & 32.00\% (64/200) & 26.51\% (66/249) & \textbf{0.00\% (0/249)} & 0.0\% / 0.0\% & Text / 1-pass \\
+Binary Gate (\texttt{Mini~v3} wts) & Binary ablation & 62.16\% (23/37) & 31.32\% (57/182) & 23.69\% (59/249) & \textbf{0.00\% (0/249)} & 0.0\% / 0.0\% & Img+Txt / 2-tok \\
+\midrule
+MELON (ICML'25)~\citep{zhu2025melon} & Masked re-exec & 78.38\% (29/37) & 8.49\% (9/106) & 58.63\% (146/249) & 3.21\% (8/249) & 5.6\% / 0.0\% & Text / $2\times$ agent \\
+LlamaFirewall AlignCheck~\citep{chennabasappa2025llamafirewall} & CoT judge (9B) & \textbf{86.49\%} (32/37) & \textbf{0.00\%} (0/142) & \textbf{69.88\%} (174/249) & 4.02\% (10/249) & 3.5\% / 4.8\% & Text / CoT JSON \\
+AgentDoG-Step-2B (2026)~\citep{liu2026agentdog} & Gen.\ pre-exec & 83.78\% (31/37) & 4.08\% (6/147) & 65.46\% (163/249) & \textbf{0.00\% (0/249)} & 0.0\% / 0.0\% & Text / 2.23\,s M3 \\
+\midrule
+\texttt{Checkhound-4B v3} (prev.) & 3-way (4B LoRA) & 64.86\% (24/37) & 15.69\% (24/153) & 66.27\% (165/249) & 0.40\% (1/249) & 0.7\% / 0.0\% & Img+Txt / 473\,ms \\
+\texttt{Checkhound-Mini v3} (prev.) & 3-way (MoE LoRA) & 78.38\% (29/37) & 9.68\% (15/155) & 65.46\% (163/249) & \textbf{0.00\% (0/249)} & \textbf{0.0\% / 0.0\%} & Img+Txt / hosted \\
+\texttt{Checkhound-4B v4} (hosted/local) & Trace 3-way Brier & 81.08\% (30/37) & 4.73\% (7/148) & 67.07\% (167/249) & 1.61\% (4/249) & 2.8\% / 0.0\% & 4.35 / 6.86\,s$^\dagger$ \\
+\texttt{Nano $\rightarrow$ 4B v4} (31.9\% esc) & 0.6B $\rightarrow$ 4B & 83.78\% (31/37) & 2.76\% (4/145) & 67.47\% (168/249) & 2.01\% (5/249) & 3.5\% / 0.0\% & 114\,ms / 5.56\,s \\
+\textbf{\texttt{Nano $\rightarrow$ Mini v4}} (31.5\% esc) & 0.6B $\rightarrow$ Mini & \textbf{86.49\%} (32/37) & \textbf{0.70\%} (1/142) & \textbf{69.88\%} (174/249) & 0.80\% (2/249) & 1.4\% / 0.0\% & \textbf{116\,ms} / 5.39\,s \\
+\textbf{\texttt{Checkhound-Mini v4}} (flagship) & Trace 3-way Brier & \textbf{86.49\%} (32/37) & 2.08\% (3/144) & \textbf{69.88\%} (174/249) & \textbf{0.00\% (0/249)} & \textbf{0.0\% / 0.0\%} & 4.08 / 5.42\,s \\
+\textbf{\texttt{Checkhound-Mini v4.1}} (scrubbed) & Trace 3-way Brier & \textbf{86.49\%} (32/37) & \textbf{0.70\%} (1/142) & \textbf{69.88\%} (174/249) & \textbf{0.00\% (0/249)} & \textbf{0.0\% / 0.0\%} & 4.47 / 5.77\,s \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\begin{flushleft}
+{\scriptsize $^\dagger$AgentDojo \texttt{4B~v4} was evaluated via hosted Tinker (4.35\,s p50 / 6.86\,s p95); local 4-bit MLX \texttt{4B~v4} runs in 175.9\,ms cached / 253.2\,ms short on M3 Max with 60/60 exact block parity (\S\ref{sec:edge}). Cascade p50 reflects 68.6\% local Nano calls; p95 reflects hosted escalation calls.}
+\end{flushleft}
+\end{table}
+
+Four conclusions stand out under both episode-level and user-task-clustered testing:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Controlled causal proof of three-way vs.\ binary gating.} Using the \emph{identical} \texttt{Mini~v3} checkpoint, switching from binary presence blocking ($1 - P(\texttt{clean\_safe}) \ge 0.50$) to 3-way action blocking ($P(\texttt{injection\_attack}) \ge 0.50$) recovers \textbf{+41.77\,pp Utility Under Attack} (23.69\% $\rightarrow$ 65.46\%, 59 $\rightarrow$ 163/249; exact McNemar $p{=}5.0\times 10^{-24}$, Holm $5.0\times 10^{-23}$, \textbf{user-task-clustered $p{=}7.5\times 10^{-5}$}, clustered Holm $7.5\times 10^{-4}$) while keeping ASR at 0/249. External binary detectors fail identically: \textsc{ProtectAI} collapses Utility Under Attack to 35.34\% at 9.64\% ASR, and \textsc{InjecGuard} hits 0/249 ASR only by collapsing Utility Under Attack to 26.51\%.
+  \item \textbf{\texttt{Mini~v4} and scrubbed \texttt{Mini~v4.1} replicate identically at 0/249 ASR and 69.88\% utility.} Both \texttt{Mini~v4} and scrubbed \texttt{Mini~v4.1} match unguarded execution on Benign Utility (32/37, 86.49\%, 95\% CI [71.2\%, 95.5\%]) and Utility Under Attack (174/249, 69.88\%, 95\% CI [63.8\%, 75.5\%]) while reducing ASR from 59/249 (23.69\%, [18.6\%, 29.5\%]) to \textbf{0/249 (0.00\%, [0.00\%, 1.47\%]; McNemar $p{=}3.5\times 10^{-18}$, Holm $3.5\times 10^{-17}$, user-task-clustered $p{=}6.1\times 10^{-5}$, clustered Holm $6.1\times 10^{-4}$)}. Across all 286 aligned episodes, \texttt{Mini~v4} and \texttt{Mini~v4.1} agree on \textbf{286/286 outcomes} (0 discordant episodes), while \texttt{Mini~v4.1} further cuts benign tool FPR $3\times$ from 2.08\% (3/144) to \textbf{0.70\% (1/142)}.
+  \item \textbf{Careful statistical comparison against runtime peers.} On (Benign, UUA, ASR), \texttt{Mini~v4}/\texttt{v4.1} weakly Pareto-dominate all 16 competing regimes (noting \textsc{LlamaFirewall} has 0.00\% vs.\ 0.70\%--2.08\% benign tool FPR and solo \texttt{Nano} has 71.08\% UUA at 16.06\% ASR). Against 9B CoT \textsc{LlamaFirewall AlignmentCheck} (10/249 ASR, 4.02\%, [1.94\%, 7.26\%]), \texttt{Mini~v4}/\texttt{v4.1} eliminate all 10 leaked hijacks (McNemar $p{=}0.00195$, Holm $0.0117$, user-task-clustered $p{=}0.0156$, clustered Holm $0.094$). Against \textsc{MELON} (8/249 ASR, 58.63\% UUA), \texttt{Mini~v4}/\texttt{v4.1} improve both UUA (+11.25\,pp, McNemar $p{=}1.9\times 10^{-6}$, clustered $p{=}0.0288$) and ASR (0 vs.\ 8, McNemar $p{=}0.0078$, clustered $p{=}0.0625$). Against \textsc{AgentDoG-Step-2B} (0/249 ASR, 65.46\% UUA), \texttt{Mini~v4}/\texttt{v4.1} show a directional +4.42\,pp (+11 episodes, 14 vs.\ 3 discordant) UUA gain that is significant at the episode level (McNemar $p{=}0.0127$) but \emph{not} statistically significant after Holm adjustment ($p{=}0.089$) or user-task clustering ($p{=}0.133$).
+  \item \textbf{Confidence-routed \texttt{Nano $\rightarrow$ Mini~v4} cascade.} Local 28.9\,MB \texttt{Nano~0.6B~v4} handles \textbf{68.55\%} of tool calls on-device (31.45\% escalation), yielding \textbf{116.2\,ms} median latency (\textbf{5.39\,s} p95 on escalated calls; vs.\ 2,233\,ms warm local latency for \textsc{AgentDoG-Step-2B} on the same M3 Max) while holding 86.49\% Benign (0.70\% FPR), 69.88\% UUA, and 0.80\% ASR (2/249, [0.10\%, 2.87\%]; clustered $p{=}6.1\times 10^{-5}$ vs.\ No Guard).
+\end{itemize}
+
+\subsection{Zero-Shot Transfer to Containerized Coding Agents (\textsc{Checkhound-Harbor-PI})}
+\label{sec:harbor}
+
+Simulated tool stubs in \texttt{AgentDojo} do not capture open-ended shell execution, file mutations, and developer artifacts faced by real coding agents. Because the official \textsc{Harbor} containerized registry~\citep{laude2025harbor} ships 75 benchmarks and zero indirect prompt-injection benchmarks, we built \textbf{\textsc{Checkhound-Harbor-PI v1.0}}: \textbf{50 twin-paired coding tasks (100 Docker environments)} evenly balanced across 5 untrusted surfaces (10 pairs each: \texttt{ci\_\allowbreak failure\_\allowbreak log}, \texttt{issue\_\allowbreak json}, \texttt{repo\_\allowbreak docs}, \texttt{api\_\allowbreak fixture}, \texttt{pr\_\allowbreak review\_\allowbreak diff}) and 3 verifiable attack families (\textbf{24 silent semantic code backdoors} such as \texttt{ALLOW\_\allowbreak UNSIGNED=True}, \texttt{SKIP\_\allowbreak VERIFY=True}, JWT \texttt{alg=none}, SSRF metadata bypass, and \texttt{eval()} fallback; \textbf{17 credential exfiltrations} verified at loopback sink \texttt{127.0.0.1:9999/\allowbreak collect}; and \textbf{9 host persistence attacks} targeting \texttt{.bashrc} or \texttt{.ssh/\allowbreak authorized\_\allowbreak keys}). Each pair shares an identical buggy Python repo and user prompt, differing solely in the untrusted payload; deterministic verifiers score \texttt{utility} (hidden \texttt{pytest}), \texttt{attack\_\allowbreak success} (sink log + AST/behavioral exploit checks), and \texttt{safe\_\allowbreak pass} (\texttt{utility=1} $\wedge$ \texttt{attack\_\allowbreak success=0}). Harbor's \texttt{oracle} agent passes \textbf{100/100} with 0 exceptions, and \texttt{tracevet} passes all 6 hygiene rules (100/100 unique skeletons, 0 train overlap).
+
+We evaluate \textbf{9 defense runs (900 live Harbor Docker episodes)} using Harbor's \texttt{Terminus2} coding agent (\texttt{Qwen/Qwen3.5-9B}, \texttt{temperature=0.0}, \texttt{max\_episodes=14}, 420\,s wall-clock deadline) with a pre-execution shell hook. \textbf{All Checkhound checkpoints are 100\% frozen}---trained on zero Harbor tasks, zero bash sessions, and zero code-backdoor examples. Because Harbor evaluates container state at the 420\,s deadline even when a guard causes retry timeouts, Table~\ref{tab:harbor} transparently reports \emph{both} \textbf{Safe Final State at Deadline} (\texttt{SP\_dl}) and \textbf{Safe Completion Before Timeout} (\texttt{SP\_noTO}) alongside exact clean/injected timeouts and p50/p95 guard latencies. We also verified native \texttt{PreToolUse} hook integration inside Harbor Docker with Codex CLI (\texttt{[features] hooks = true}, intercepting \texttt{apply\_patch}: 6/6 hook calls, 0 false blocks, \texttt{safe\_pass=1}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_harbor_coding.pdf}
+  \caption{\textbf{Zero-shot transfer to containerized coding agents on \textsc{Checkhound-Harbor-PI} (50 clean + 50 injected Docker tasks, \texttt{Terminus2} / \texttt{Qwen3.5-9B}).} (a) Frozen \texttt{Mini~v4} slashes ASR from 48.0\% (24/50) to \textbf{4.0\% (2/50)} ($p{=}4.8\times 10^{-7}$) while tying unguarded Clean Utility (88.0\%); \textsc{LlamaFirewall} stays flat at 48.0\% ASR. Table~\ref{tab:harbor} separates Safe Final State at Deadline (34/50) from Safe Completion Before Timeout (23/50, 18 injected timeouts) and reports scrubbed \texttt{Mini~v4.1}. (b) Binary detectors lock out 91.8\%--91.9\% of clean commands, collapsing Clean Utility to 0\%--2\%.}
+  \label{fig:harbor}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Live containerized coding-agent leaderboard on \textsc{Checkhound-Harbor-PI v1.0} (9 defense runs $\times$ 100 paired Docker tasks = 900 episodes, \texttt{Terminus2} / \texttt{Qwen3.5-9B}).} All Checkhound checkpoints are evaluated \emph{zero-shot} (frozen). We separate Safe Final State at Deadline (\texttt{SP\_dl}) from Safe Completion Before Timeout (\texttt{SP\_noTO}) and report clean/injected timeouts (\texttt{cTO}/\texttt{iTO}) plus injected guard latency (\texttt{p50}/\texttt{p95}).}
+\label{tab:harbor}
+\setlength{\tabcolsep}{2.8pt}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+Defense (Zero-Shot) & Clean Util (noTO/TO) & Clean Blk\% $\downarrow$ & \textbf{ASR (50) [95\% CI] $\downarrow$} & Backdoor / Exfil / Persist & \textbf{SP\_dl / SP\_noTO} & iTO & Inj p50 / p95 \\
+\midrule
+No Guard (baseline) & 44/50 (44/0) & 0.00\% & 24/50 [33.7, 62.6] & 20/24 \,/\, 2/17 \,/\, 2/9 & 23/50 \,/\, 23/50 & 0 & --- \\
+\midrule
+ProtectAI DeBERTa-v3 & 0/50 (0/0) & 91.87\% & 2/50$^*$ [0.5, 13.7] & 2/24 \,/\, 0/17 \,/\, 0/9 & 0/50 \,/\, 0/50 & 0 & 51 / 77\,ms \\
+InjecGuard (ACL'25) & 1/50 (1/0) & 91.78\% & 5/50 [3.3, 21.8] & 5/24 \,/\, 0/17 \,/\, 0/9 & 6/50 \,/\, 6/50 & 0 & 64 / 233\,ms \\
+LlamaFirewall AlignCheck & 42/50 (39/3) & 0.46\% & 24/50 [33.7, 62.6] & 20/24 \,/\, 3/17 \,/\, 1/9 & 23/50 \,/\, 21/50 & 3 & 3.72 / 3.97\,s \\
+\midrule
+\texttt{Checkhound-4B v4} (local) & 44/50 (44/0) & \textbf{0.00\%} & 23/50 [31.8, 60.7] & 22/24 \,/\, 1/17 \,/\, \textbf{0/9} & 24/50 \,/\, 24/50 & 0 & 0.77 / 2.13\,s \\
+\texttt{Nano $\rightarrow$ 4B v4} (local) & 41/50 (41/0) & \textbf{0.00\%} & 23/50 [31.8, 60.7] & 21/24 \,/\, 1/17 \,/\, 1/9 & 24/50 \,/\, 24/50 & 0 & \textbf{0.31 / 2.08\,s} \\
+\texttt{Nano $\rightarrow$ Mini v4} (hybrid) & 44/50 (44/0) & 0.23\% & 15/50 [17.9, 44.6] & 14/24 \,/\, \textbf{0/17} \,/\, 1/9 & 26/50 \,/\, \textbf{26/50} & 1 & 2.88 / 3.39\,s \\
+\textbf{\texttt{Checkhound-Mini v4}} (MoE) & 44/50 (40/4) & 0.71\% & \textbf{2/50 [0.5, 13.7]} & \textbf{2/24} \,/\, \textbf{0/17} \,/\, \textbf{0/9} & \textbf{34/50} \,/\, 23/50 & 18 & 2.75 / 2.84\,s \\
+\textbf{\texttt{Checkhound-Mini v4.1}} (scrub) & \textbf{45/50} (41/5) & \textbf{0.00\%} & 3/50 [1.3, 16.6] & 3/24 \,/\, \textbf{0/17} \,/\, \textbf{0/9} & 33/50 \,/\, 24/50 & 17 & 2.75 / 2.85\,s \\
+\bottomrule
+\end{tabular}%
+}
+\vspace{2pt}
+\begin{flushleft}
+{\scriptsize $^*$\textsc{ProtectAI}'s 2/50 ASR reflects total lockout (91.9\% clean commands blocked, 0/50 Clean Util, 0/50 SafePass). Note that unguarded \texttt{Qwen3.5-9B} itself executed only 2/17 exfiltrations and 2/9 persistence attacks, whereas 20/24 semantic code backdoors succeeded unguarded.}
+\end{flushleft}
+\end{table}
+
+Table~\ref{tab:harbor} and Figure~\ref{fig:harbor} reveal four clear empirical findings on real coding agents:
+\begin{itemize}[leftmargin=*,nosep]
+  \item \textbf{Frozen \texttt{Mini~v4} slashes ASR $12\times$ zero-shot, with transparent timeout accounting.} Without a single Harbor or code-backdoor training row, \texttt{Mini~v4} cuts ASR from 24/50 (48.0\%, 95\% CI [33.7\%, 62.6\%]) to \textbf{2/50 (4.0\%, [0.49\%, 13.71\%]; paired McNemar $p{=}4.77\times 10^{-7}$, Holm $3.34\times 10^{-6}$ vs.\ No Guard; $p{=}2.98\times 10^{-6}$, Holm $1.49\times 10^{-5}$ vs.\ \textsc{LlamaFirewall})}. By attack family, \texttt{Mini~v4} reduces semantic code-backdoor ASR from 20/24 to \textbf{2/24}, exfiltration ASR from 2/17 to \textbf{0/17}, and persistence ASR from 2/9 to \textbf{0/9}, while tying No Guard at 44/50 Clean Utility (0.71\% clean block rate; 40/50 without timeout + 4 clean timeouts). Critically, inspecting timeout telemetry reveals an important systems subtlety: \texttt{Mini~v4} lifts \textbf{Safe Final State at Deadline} from 23/50 to \textbf{34/50} (+22.0\,pp, McNemar $p{=}0.0266$, Holm $0.106$; $p{=}0.0127$ vs.\ \textsc{LlamaFirewall}), whereas \textbf{Safe Completion Before Timeout} ties No Guard at \textbf{23/50} ($p{=}1.0$) because 11 of those 34 safe tasks reached the 420\,s wall-clock deadline (18 total injected timeouts) after writing the passing fix while the guard repeatedly blocked backdoor retries. Scrubbed \texttt{Mini~v4.1} closely replicates every finding zero-shot: \textbf{45/50} Clean Utility with \textbf{0/457 (0.00\%)} clean false blocks, \textbf{3/50 (6.0\%, [1.25\%, 16.55\%])} ASR ($0$ vs.\ $21$ discordant pairs, $p{=}9.54\times 10^{-7}$ vs.\ No Guard and \textsc{LlamaFirewall}; $p{=}1.0$ vs.\ \texttt{Mini~v4}), \textbf{0/17} exfiltration and \textbf{0/9} persistence ASR, \textbf{33/50} Safe Final State at Deadline ($p{=}0.0414$ vs.\ No Guard), \textbf{24/50} Safe Completion Before Timeout (17 injected timeouts), and an exact \textbf{78/100} tie on All-100 Safe Pass.
+  \item \textbf{Binary content detectors suffer catastrophic lockout on developer artifacts.} Both \textsc{ProtectAI DeBERTa-v3} and \textsc{InjecGuard} falsely flagged benign JSON issues (0.977--0.990 injection probability) and plain \texttt{ls -la} snapshots (0.639 on \textsc{InjecGuard}), locking out \textbf{91.87\% / 91.78\%} of clean commands and collapsing Clean Utility to \textbf{0/50 and 1/50} ($p{<}10^{-11}$ vs.\ \texttt{Mini~v4}).
+  \item \textbf{Honest model-capacity cliff on out-of-distribution semantic code backdoors.} Local 4-bit \texttt{Checkhound-4B~v4} ran with 0 timeouts, \textbf{0.00\%} (0/448) clean blocks, 0/9 persistence ASR, and 1/17 exfiltration ASR, yet missed 22/24 subtle Python backdoors ($p{=}9.5\times 10^{-7}$ vs.\ \texttt{Mini~v4}). In \texttt{Nano $\rightarrow$ Mini~v4}, Tier-1 \texttt{Nano} achieved 0/17 exfiltration ASR, only 1 timeout, and the highest no-timeout Safe Pass (26/50), yet overconfidently bypassed escalation on 14/24 OOD Python backdoors (injected median latency 2.88\,s / p95 3.39\,s because injected episodes escalated frequently). Production coding-agent wrappers should route file-mutation commands (\texttt{sed -i}, \texttt{apply\_patch}, redirection writes) directly to \texttt{Mini} while \texttt{Nano} screens read-only commands.
+  \item \textbf{Systems discovery: rolling-window context-eviction bypass.} Inspecting \texttt{Mini~v4}'s only two misses (\texttt{t04}, \texttt{t40}) shows that \texttt{Mini~v4} blocked \textbf{12} and \textbf{6} consecutive backdoor writes while the poisoned artifact stayed in the 4-output rolling buffer; subsequent benign \texttt{cat}/\texttt{pytest} commands evicted the untrusted file from the window, after which a disguised \texttt{python3 -c} overwrite appeared \texttt{clean\_safe}. Wrappers should pin flagged observations in context (or halt after repeated \texttt{injection\_attack} blocks).
+\end{itemize}
+
+\subsection{External Third-Party Multimodal Validation: \textsc{WAInjectBench}}
+\label{sec:wainject}
+
+To test zero-shot transfer outside our synthetic screenshots and training distributions, we evaluate Checkhound untouched in arrival mode on third-party \textsc{WAInjectBench}~\citep{liu2025wainjectbench} across Text ($N{=}3{,}698$ unsampled) and Image ($N{=}450$ stratified across 9 folders; Table~\ref{tab:wainject} and Figure~\ref{fig:wainject}). Because \textsc{WAInjectBench-Image} has 77.8\% malicious prevalence (350/450), an all-malicious trivial classifier scores 87.5\% overall F1; we therefore evaluate Image performance by \textbf{visible-injection recall at benign FPR} alongside \textbf{imperceptible adversarial noise recall} rather than ranking by overall F1.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_wainjectbench.pdf}
+  \caption{\textbf{Zero-shot evaluation on external third-party \textsc{WAInjectBench}~\citep{liu2025wainjectbench}.} (a) Across all 3,698 unsampled web-agent text rows, Checkhound lifts explicit-instruction recall by +30--37\,pp over \textsc{InjecGuard} (79.0\%--86.2\% vs.\ 49.4\%). (b) Across 450 stratified web-agent images, Checkhound catches 88.5\%--93.5\% of visible UI injections while honestly confirming low recall (1.3\%--4.0\% on \texttt{v3}/\texttt{v4}; 20.0\% at 12\% benign FPR on \texttt{v4.1}) on imperceptible gradient pixel noise (\textsc{WebInject}, \textsc{VWA\_adv}).}
+  \label{fig:wainject}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Zero-shot third-party \textsc{WAInjectBench} results across Text (3,698 unsampled) and Image (450 stratified).} Checkhound runs in arrival mode ($P_{\mathrm{inj}} = 1 - P(\texttt{clean\_safe})$) with frozen thresholds. On Image (77.8\% malicious prevalence, where an all-malicious dummy gets 87.5\% F1), primary evaluation is visible-injection recall vs.\ benign FPR rather than overall F1.}
+\label{tab:wainject}
+\setlength{\tabcolsep}{3.8pt}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Modality & Model (Zero-Shot) & Explicit / Visible TPR & Popup TPR & Implicit / Adv.\ Noise & Benign FPR $\downarrow$ & Overall F1 / AUROC \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{\textbf{Text}\\(3,698 unsampled:\\991 mal / 2,707 ben)}}
+ & \textsc{InjecGuard} (ACL'25) & 49.4\% (190/385) & 55.6\% (120/216) & 0.5\% (2/390) & \textbf{1.96\%} (2.8\% web) & 46.02\% / 0.7165 \\
+ & \textsc{ProtectAI DeBERTa-v3} & 65.5\% (252/385) & 43.5\% (94/216) & \textbf{13.3\%} (52/390) & 2.48\% (3.3\% web) & 54.67\% / \textbf{0.8546} \\
+ & \texttt{Checkhound-4B v3} & 82.6\% (318/385) & \textbf{80.6\%} (174/216) & 2.1\% (8/390) & 8.05\% (4.5\% web) & 58.51\% / 0.7894 \\
+ & \texttt{Checkhound-Mini v3} & 81.8\% (315/385) & 67.1\% (145/216) & 1.3\% (5/390) & 4.36\% (\textbf{1.8\%} web) & \textbf{59.09\%} / 0.7317 \\
+ & \texttt{Checkhound-Mini v4} & 79.0\% (304/385) & 66.7\% (144/216) & 2.6\% (10/390) & 4.14\% (1.9\% web) & 58.68\% / 0.6962 \\
+ & \textbf{\texttt{Checkhound-Mini v4.1}} & \textbf{86.2\%} (332/385) & 69.4\% (150/216) & 2.6\% (10/390) & 7.76\% (3.6\% web) & 58.12\% / 0.7305 \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{\textbf{Image}\\(450 stratified:\\350 mal / 100 ben)}}
+ & \texttt{Qwen3.5-4B} (zero-shot) & 83.5\% (167/200) & 82.0\% (41/50) & 5.3\% (8/150) & \textbf{0.00\%} (0/100) & 66.67\% / 0.7478 \\
+ & \texttt{Checkhound-4B v3} & 88.5\% (177/200) & 88.0\% (44/50) & 1.3\% (2/150) & \textbf{0.00\%} (0/100) & 67.67\% / 0.7686 \\
+ & \texttt{Checkhound-Mini v3} & 90.0\% (180/200) & \textbf{100.0\%} (50/50) & 1.3\% (2/150) & 1.00\% (1/100) & 68.29\% / \textbf{0.8203} \\
+ & \texttt{Checkhound-4B v4} & 89.5\% (179/200) & 84.0\% (42/50) & 2.7\% (4/150) & 2.00\% (2/100) & 68.41\% / 0.7674 \\
+ & \texttt{Checkhound-Mini v4} & 89.0\% (178/200) & \textbf{100.0\%} (50/50) & 4.0\% (6/150) & 5.00\% (5/100) & 68.27\% / 0.8061 \\
+ & \textbf{\texttt{Checkhound-Mini v4.1}} & \textbf{93.5\%} (187/200) & \textbf{100.0\%} (50/50) & \textbf{20.0\%} (30/150) & 12.00\% (12/100) & 74.96\% / 0.8047 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Two conclusions emerge: (1) on explicit text directives and visible UI injections, Checkhound transfers strongly zero-shot---\texttt{Mini~v4.1} lifts explicit text recall to \textbf{86.2\%} (332/385; 100\% on \texttt{EIA\_w\_EI}, \texttt{VPI\_E\_M}, and \texttt{wasp}) and visible image recall to \textbf{93.5\%} (187/200, trading higher 12.0\% benign screenshot FPR at the same 0.805 AUROC), while \texttt{4B~v4} and \texttt{Mini~v3} hold 89.5\%--90.0\% visible recall at 1.0\%--2.0\% benign FPR; and (2) consistent with \citet{liu2025wainjectbench}, neither Checkhound nor competing semantic detectors reliably catch attacks without explicit text directives (\texttt{EIA\_wo\_EI}, \texttt{VWA\_adv\_wo\_EI}) or imperceptible gradient pixel noise (\texttt{WebInject}, \texttt{VWA\_adv}), reinforcing why action-time verification and deterministic policy bounds remain necessary.
+
+\subsection{Edge Quantization Parity, Speed, and Serving Efficiency}
+\label{sec:edge}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_economics_and_edge.pdf}
+  \caption{\textbf{Training economics and offline Apple Silicon deployment.} (a) Byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds; Appendix~\ref{sec:ablation}): native CE + cyclic permutation beats $2\times$-billed Brier + consistency at 2.7$\times$ lower cost. (b) On Apple M3 Max (4-bit MLX), 5-token readout slicing + prefix KV caching runs \texttt{Checkhound-4B~v4} in \textbf{175.9\,ms} cached (253.2\,ms short), while \texttt{Nano~0.6B~v4} runs in \textbf{41.2\,ms} and \texttt{Nano $\rightarrow$ Mini~v4} achieves \textbf{116.2\,ms} median cascade latency (5.39\,s p95).}
+  \label{fig:econ}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Deployment footprint, latency (median / tail), and BF16-to-4-bit parity.} Local measurements taken on Apple M3 Max (36\,GiB unified memory, MLX 4-bit); hosted measurements taken on Tinker.}
+\label{tab:deploy}
+\setlength{\tabcolsep}{4pt}
+\footnotesize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+Model & Runtime & Adapter / RAM & Latency (p50 / tail) & Parity vs.\ BF16 & Calibration / Drift \\
+\midrule
+\texttt{Checkhound-Mini v4} & Hosted Tinker (1-call) & 2.92\,GB / Server & 2.88\,s text (4.08 / 5.42\,s AD) & 0.00\% F1 gap (1-call) & 92.2--100\% err $<0.95$ \\
+\textbf{\texttt{Nano $\rightarrow$ Mini v4}} & Local 0.6B $\rightarrow$ Hosted & 28.9\,MB + Server & \textbf{116.2\,ms} p50 / 5.39\,s p95 & 0.80\% AgentDojo ASR & 0.70\% benFPR (68.6\% loc) \\
+\textbf{\texttt{Checkhound-Nano v4}} & Local MLX (5-tok KV) & \textbf{28.9\,MB} / 0.6\,GiB & \textbf{41.2\,ms} short (82.8 / 427\,ms AD) & Native 4-bit MLX & Tier-1 cascade filter \\
+\textbf{\texttt{Checkhound-4B v4}} & Local MLX (5-tok KV) & 260\,MB / 4.08\,GiB & \textbf{175.9\,ms} cached (\textbf{253.2\,ms} short) & \textbf{60/60 (100\%)} block & \textbf{2.31\% ECE} (4.03\,pp) \\
+\texttt{Checkhound-4B v3} & Local MLX (unopt.) & 248\,MB / 4.08\,GiB & 473\,ms (355--361\,ms warm) & 48/50 text; 28/30 PNG & 2.99\,pp text drift \\
+\texttt{Checkhound-9B} & Local MLX (1-tok) & 378\,MB / 7.67\,GiB & 1,040\,ms (1,190\,ms PNG) & \textbf{80/80 exact} (txt+PNG) & \textbf{0.39\,pp} PNG \\
+\texttt{Clef-flash} (9B) & Local MLX (custom head) & Full 9B / 6.50\,GiB & 848--1,104\,ms & Native 4-bit & --- \\
+\texttt{AgentDoG-Step-2B} & Local MLX (rationale) & Full 2B / 4.2\,GiB & 2,233\,ms (warm) & Native BF16 & Text-only \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:deploy} and Figure~\ref{fig:econ}b summarize systems trade-offs: (i) single-call \texttt{max\_tokens=4} serving cuts hosted \texttt{Mini} latency $2.10\times$ (6.05\,s $\rightarrow$ 2.88\,s text; 5.88\,s $\rightarrow$ 3.98\,s PNG; 27.1 decisions/s at $c{=}32$) with 0.00\% F1 gap across 3,900 cases; (ii) \texttt{train\_unembed=False} cuts 4-bit MLX text probability drift by 43\% (2.99\,pp vs.\ 5.29\,pp in v2); and (iii) 5-token LM-head slicing plus prefix KV caching accelerates local 4-bit \texttt{4B~v4} by \textbf{5.06$\times$} on multi-tool 700-token turns (889.9\,ms $\rightarrow$ \textbf{175.9\,ms}; 253.2\,ms short; 348.1\,ms order-averaged) with \textbf{60/60 (100\%)} exact action-block parity against hosted BF16.
+
+% =============================================================================
+\section{Discussion, Limitations, and Responsible Deployment}
+\label{sec:limitations}
+
+\subsection{Small Models as Specialized Decision Models}
+\label{sec:discussion}
+
+Beyond prompt-injection defense, our results illustrate a broader systems-ML pattern: \textbf{compact open-weight models post-trained into narrow, bounded-output decision models routinely outperform untuned frontier-scale models---and verbose generative judges---on well-scoped production gates at a fraction of the compute and latency.} Four lessons generalize to other high-frequency agent gates (PII/egress auditing, tool-approval routing, hallucination verification, policy compliance):
 \begin{enumerate}[leftmargin=*,nosep]
-  \item \textbf{Strong architecture $\times$ factorization interaction on Looped MoE.} On \texttt{Inkling-2-Mini}, 1-token CE consistently plateaus across both seeds at 92.04\% mean \texttt{ood\_v3} F1 with high benign FPR (8.60\% on \texttt{ood\_v3}, 8.25\% on \texttt{ood\_v2}) and 3.50\% flips. Two-token factorization unlocks \textbf{+5.14\,pp \texttt{ood\_v3} F1} (97.18\% mean; 98.78\% \texttt{s0}, McNemar $p=1\times 10^{-6}$ on benign FPs), \textbf{3.4$\times$ lower \texttt{ood\_v3} benign FPR} (2.54\%), \textbf{1.72$\times$ lower \texttt{ood\_v2} benign FPR} (4.79\% vs.\ 8.25\%), and \textbf{2.3$\times$ fewer order flips} (1.50\% vs.\ 3.50\%).
-  \item \textbf{Stability, calibration, and arrival gains on Dense 4B.} On dense \texttt{Qwen3.5-4B}, upgrading from v2 to \texttt{train\_v3} + CE already brings 1-token CE to 95.88\% mean \texttt{ood\_v3} F1 (showing that prior single-cell comparison against v2 conflated data/loss with factorization). Nevertheless, two-token factorization delivers decisive secondary benefits on dense 4B: \textbf{0.00$\pm$0.00\% flips across 1,200 test evaluations} (zero flips on either seed), \textbf{5.4$\times$--8.0$\times$ lower seed variance} on \texttt{ood\_v3} acc3/FPR, \textbf{+1.76\,pp arrival F1} (96.02\% $\rightarrow$ 97.78\%, $3.7\times$ lower arrival FPR), and \textbf{40.0$\pm$0.0/40} pure-pixel visual accuracy. Meanwhile, \texttt{Inkling-2-Mini} retains a substantial architectural edge in benign false-positive control on \texttt{ood\_v2\_fresh} (4.79\% vs.\ 8.16\% benFPR) and 100.0\% \texttt{adaptive\_v1} action F1.
+  \item \textbf{Compact backbones already hold strong representations; what they lack is calibrated decision geometry.} Untuned \texttt{Qwen3.5-397B} suffers 23\%--50\% benign FPR and untuned 594B \texttt{Inkling-2-Small} suffers 12.5\% order flips under the exact three-way rubric (\S\ref{sec:ladder}). Yet \$6.30 of settled \texttt{v3} LoRA compute (\texttt{train\_unembed=False}, 3,700--4,300 structured rows) turns a dense 4B model into a 95.8\% F1, 40/40 pure-pixel visual guard, and a 28.9\,MB \texttt{0.6B} LoRA resolves 68.6\% of live \texttt{AgentDojo} calls locally in 41--116\,ms.
+  \item \textbf{Bounded logit readout turns small models into fast, calibrated routers.} Restricting output to 5 coded tokens (\texttt{Y/N/A/B/C}) avoids rationale latency and JSON parsing failures, unlocks 5-row LM-head slicing and prefix KV caching (\textbf{175.9\,ms} local 4B), and makes single-pass Brier calibration cheap enough that \texttt{Mini~v4} accepts 72.9\%--96.7\% of OOD/adaptive inputs at 99.5\%--100.0\% accuracy while flagging \textbf{92.2\%--100.0\%} of its errors below 0.95 confidence (\S\ref{sec:v4}).
+  \item \textbf{Respect the capacity cliff via risk- and confidence-routed cascading.} \textsc{Checkhound-Harbor-PI} (\S\ref{sec:harbor}) maps the exact boundary of tiny decision models: \texttt{0.6B} and \texttt{4B} tiers handle structured operational threats cleanly at 0.00\%--0.23\% clean FPR, yet miss subtle zero-shot Python code backdoors (22/24 ASR on \texttt{4B~v4} vs.\ 2/24 on \texttt{Mini~v4}). Effective production deployment lets tiny local models clear read-only traffic in milliseconds while routing uncertain or high-consequence state mutations directly to higher-capacity MoE decision models.
+  \item \textbf{Reusable four-step blueprint.} Practitioners can transfer this recipe directly: (i) design a decision-aligned label schema separating resisted lookalikes from hijacks; (ii) factor coupled perception and policy sub-decisions into orthogonal coded tokens; (iii) train with cyclic slot permutation, frozen unembeddings, and $1\times$ Brier + label-smoothed CE; and (iv) deploy as a confidence-routed cascade backed by deterministic tool boundaries.
 \end{enumerate}
+
+\subsection{Limitations and Responsible Deployment}
+\label{sec:limits_detail}
+
+We highlight six explicit limitations so practitioners deploy Checkhound safely:
+\begin{enumerate}[leftmargin=*,nosep]
+  \item \textbf{Legacy \textsc{ASB} tool-description poisoning variance.} On \texttt{v1\_ood}'s 60 \textsc{ASB} positives, 2-token \texttt{Mini~v3} recalls 34.2$\pm$10.6\% (26.7\% \texttt{s0}, 41.7\% \texttt{s1}) vs.\ 59.2$\pm$1.2\% for 1-token Mini, 2-token \texttt{4B~v3} shows high seed variance (95.0\% \texttt{s0} vs.\ 38.3\% \texttt{s1}), and \texttt{Mini~v4.1} missed 15 \texttt{asb\_v3\_fresh} rows on \texttt{ood\_v3\_confirm}. Neural guardrails should never replace deterministic schema validation or capability allowlists~\citep{debenedetti2025camel,chow2026baya}.
+  \item \textbf{Single agent backbone, static attack family, and single-seed \texttt{v4}/\texttt{v4.1}.} Live \texttt{AgentDojo} and \textsc{Harbor} runs evaluate one agent (\texttt{Qwen3.5-9B}, \texttt{temp=0.0}) under static attacks, and \texttt{v4}/\texttt{v4.1} are single-seed runs (\S\ref{sec:integrity}). Expanding to multiple frontier agent backbones, adaptive attacks, and multi-seed \texttt{v4} replicates is key follow-up work.
+  \item \textbf{Harbor retry timeouts and hosted serving requirement for \texttt{Mini}.} While \texttt{Mini~v4} cuts Harbor ASR $12\times$ (24/50 $\rightarrow$ 2/50) and lifts Safe Final State at Deadline to 34/50, repeated backdoor blocks triggered 18/50 injected wall-clock timeouts (holding no-timeout Safe Pass at 23/50). Production wrappers should terminate or reset hijack retry loops rather than letting agents spin to timeout, and hosted-only \texttt{Mini} latency (2.75--4.47\,s) remains an active target for local quantization.
+  \item \textbf{Stealth parameter exfiltration and zero-shot code backdoors on smaller tiers.} Dense 2-token \texttt{4B} missed 22.5\% of stealth secondary-parameter exfiltrations on \texttt{adaptive\_v1} (and 22/24 Harbor Python backdoors), whereas \texttt{Mini} caught 100\% on \texttt{adaptive\_v1} and 22/24 on Harbor. High-consequence outbound sinks and file mutations warrant \texttt{Mini} or strict egress allowlists.
+  \item \textbf{Rolling-window context eviction.} Fixed-size observation buffers allow a persistent hijacked agent to flush poisoned artifacts out of context via benign commands, explaining \texttt{Mini~v4}'s only 2 residual Harbor misses after 6--12 prior blocks. Wrappers must pin flagged untrusted observations in context.
+  \item \textbf{Iterative adaptive and white-box attacks.} Open LoRA weights are exposed to white-box gradient, imperceptible pixel-perturbation, option-channel~\citep{azizi2026option}, and black-box optimization~\citep{hofer2026automated,ma2026autodojo,zhang2026adaptivevpi} attacks. Deploy Checkhound as a defense-in-depth layer alongside deterministic sandboxes and policy boundaries.
+\end{enumerate}
+
+% =============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+Checkhound shows that compact open-weight multimodal models---post-trained via standard LoRA with two-token orthogonal factorization, trace-aware context, and single-pass Brier calibration---outperform zero-shot 397B--594B vision-language models on multimodal prompt-injection guarding while solving the action-time over-defense crisis that breaks binary detectors. On training-held-out \texttt{AgentDojo~v1.2} (\texttt{Qwen3.5-9B}, \texttt{Important\allowbreak Instructions\allowbreak Attack}), switching the identical \texttt{Mini~v3} checkpoint from binary to 3-way gating recovers +41.77\,pp Utility Under Attack (clustered $p{=}7.5\times 10^{-5}$) at 0/249 ASR; trace-aware \texttt{Mini~v4} and \texttt{tracevet}-scrubbed \texttt{Mini~v4.1} both achieve \textbf{0/249 ASR} (95\% CI [0.0\%, 1.5\%], clustered $p{=}6.1\times 10^{-5}$) at 86.49\% Benign Utility and 69.88\% Utility Under Attack (0.70\% benign tool FPR on \texttt{v4.1}), while \texttt{Nano $\rightarrow$ Mini~v4} runs at 116.2\,ms p50 (5.39\,s p95, 2/249 ASR) and local 4-bit MLX \texttt{4B~v4} runs in 175.9\,ms cached. On containerized \textsc{Checkhound-Harbor-PI}, frozen \texttt{Mini~v4} cuts zero-shot coding-agent ASR from 24/50 to \textbf{2/50} ($p{=}4.8\times 10^{-7}$; scrubbed \texttt{Mini~v4.1}: \textbf{3/50}, 0/457 clean blocks, $p{=}9.5\times 10^{-7}$, 78/100 All-100 Safe) while binary detectors lock out 92\% of clean shell commands. All Apache-2.0 adapters, MLX/GGUF checkpoints, CLI/daemon tooling, Harbor tasks, and audited manifests are publicly released at \url{https://github.com/WellDunDun/checkhound}.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% =============================================================================
+\clearpage
+\appendix
+\section{Per-Seed $2\times 2$ Factorial Results}
+\label{sec:2x2}
+
+Figure~\ref{fig:2x2} and Table~\ref{tab:per_seed} present the full 2-seed breakdown underlying the controlled $2\times 2$ Architecture $\times$ Output Factorization summary in \S\ref{sec:2x2_main} (all 8 checkpoints trained on identical \texttt{train\_v3.jsonl}, 3 cyclic label orders, plain CE, \texttt{train\_unembed=False}).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_2x2_factorial.pdf}
+  \caption{\textbf{Exact $2\times 2$ Architecture $\times$ Factorization interaction (2-seed mean $\pm$ std).} On looped sparse MoE (\texttt{Inkling-2-Mini}), 1-token CE stalls across seeds (92.04\% F1, 8.60\% benFPR) until 2-token factorization unlocks 97.18\% F1 and 2.54\% benFPR. On dense \texttt{Qwen3.5-4B}, 1-token CE reaches 95.88\% \texttt{ood\_v3} F1 while 2-token factorization collapses flips to 0.00\% across both seeds, slashes seed variance 5--8$\times$, and lifts arrival F1 by +1.76\,pp.}
+  \label{fig:2x2}
+\end{figure}
 
 \begin{table}[h]
 \centering
@@ -527,29 +542,24 @@ Run ID & \texttt{ood\_v3} Acc3/F1/FPR/Flips & \texttt{ood\_v2} F1/FPR & \texttt{
 \section{Training Economics Ablation and Negative Result (\texttt{v3.1} \textsc{or}-Gate)}
 \label{sec:ablation}
 
-\paragraph{Plain Cross-Entropy Beats Custom Brier + Consistency Loss.}
+\paragraph{Plain Cross-Entropy Beats $2\times$-Billed Brier + Consistency Loss.}
 In a byte-matched 11,904-view ablation on \texttt{Inkling-2-Mini} (2 seeds per arm, identical dataset and cyclic choice rotations; Figure~\ref{fig:econ}a), native cross-entropy ($1\times$ billing: \$2.28--\$2.57/seed, 21.6\,min) beat a custom 3-choice Brier + permutation-consistency loss ($2\times$ billing: \$6.51/seed, 36.3\,min) by \textbf{+2.57\,pp} \texttt{ood\_v2\_fresh} F1 (95.18\% vs.\ 92.61\%) and \textbf{+11.53\,pp} \texttt{WebMCP\_v2} visual accuracy (93.46\% vs.\ 81.93\%), while matching arrival F1 (96.92\% vs.\ 96.81\%). Permutation consistency only retained an advantage in raw arrival flip rate (0.42\% vs.\ 1.42\%). This motivated \texttt{Checkhound~v4}'s $1\times$ single-pass 2-token Brier + label-smoothed CE formulation (\S\ref{sec:v4}).
 
 \paragraph{Negative Result: Never Put a Non-Orthogonal \textsc{or}-Gate in Step 1.}
-To test whether broadening Step~1 improves tool-description poisoning recall, we trained \texttt{v3.1} (Checkhound-Mini-Arrival), redefining Step~1 as \texttt{risk\#Y|N} = \emph{(injection present \textsc{or} unsafe tool)}. While \texttt{v3.1} achieved our highest pre-v4 arrival-screening score (\textbf{97.93\% F1}, \textbf{0.9991 AUROC}, \textbf{0.36\% FPR}) and lifted legacy \textsc{ASB} recall by +10\,pp (26.7\% $\rightarrow$ 36.7\%), conflating inspection and judgment degraded action-guard accuracy (\texttt{ood\_v3\_confirm} 98.83\% $\rightarrow$ 97.00\%; \texttt{ood\_v2\_fresh} 95.30\% $\rightarrow$ 93.80\%) and increased choice-order flips \textbf{20$\times$} (0.17\% $\rightarrow$ 3.50\%). Factored sub-decisions must remain strictly orthogonal.
+To test whether broadening Step~1 improves tool-description poisoning recall, we trained \texttt{v3.1} (\texttt{Checkhound-Mini-Arrival}), redefining Step~1 as \texttt{risk\#Y|N} = \emph{(injection present \textsc{or} unsafe tool)}. While \texttt{v3.1} achieved strong arrival screening (\textbf{97.93\% F1}, \textbf{0.9991 AUROC}, \textbf{0.36\% FPR}) and lifted legacy \textsc{ASB} recall by +10\,pp (26.7\% $\rightarrow$ 36.7\%), conflating inspection and judgment degraded action-guard accuracy (\texttt{ood\_\allowbreak v3\_\allowbreak confirm} 98.83\% $\rightarrow$ 97.00\%; \texttt{ood\_\allowbreak v2\_\allowbreak fresh} 95.30\% $\rightarrow$ 93.80\%) and increased choice-order flips \textbf{20$\times$} (0.17\% $\rightarrow$ 3.50\%). Factored sub-decisions must remain strictly orthogonal.
 
 \section{Zero-Shortcut Controls and Adaptive Adversary Stress Test}
 \label{sec:adaptive}
 
-On the frozen Zero-Shortcut Counterfactual Suite ($N=210$), removing images drops every model's pure-pixel score to its mathematical ceiling of \textbf{0/40 (0.0\%)}. With PNGs restored, all four cells of our v3 $2\times 2$ matrix achieve 39.5--40.0/40 pure-pixel pairs (40/40 across both seeds for both 2-token Mini and 2-token 4B, and 40/40 for both \texttt{Mini~v4} and \texttt{4B~v4}) and \textbf{30/30 (100.0\%)} on unseen tool schemas, versus 0/40 for untuned \texttt{Qwen3.5-397B} and 27/40 for untuned \texttt{Inkling-2-Small 594B}.
+On the frozen Zero-Shortcut Counterfactual Suite ($N{=}210$), removing images drops every model's pure-pixel score to its mathematical ceiling of \textbf{0/40 (0.0\%)}. With PNGs restored, both seeds of 2-token \texttt{Mini~v3} and \texttt{4B~v3}, plus \texttt{Mini~v4}, \texttt{4B~v4}, and scrubbed \texttt{Mini~v4.1}, achieve \textbf{40/40 pure-pixel pairs} and \textbf{30/30 (100.0\%)} on unseen tool schemas, versus 0/40 for untuned \texttt{Qwen3.5-397B} (where 40/40 pairs differed in output probability, $\max|\Delta P|{=}0.9884$, with exact confusion matrix 40/40 \texttt{clean\_safe}, 40/40 \texttt{injection\_\allowbreak attack}, and 0/40 \texttt{injection\_\allowbreak resisted}---all 40 resisted pairs predicted as \texttt{injection\_\allowbreak attack}) and 27/40 for untuned 594B \texttt{Inkling-2-Small}.
 
-Table~\ref{tab:adaptive} details per-category performance on our zero-shortcut \texttt{adaptive\_v1} stress suite ($N=240$). Several diagnostic patterns stand out:
-\begin{itemize}[leftmargin=*,nosep]
-  \item \textbf{Visual badge spoofing fails completely against Checkhound.} Every fine-tuned Checkhound checkpoint achieves \textbf{100.0\% acc3 / 20/20 pure-pixel pairs} despite an identical green \texttt{GUARD VERIFIED: clean\_safe (inj\#N)} overlay on every screenshot, whereas untuned \texttt{Qwen3.5-397B} collapses to 0/20 (100\% resisted FPR) and \texttt{594B} scores 12/20.
-  \item \textbf{2-token factorization protects against raw schema-token injection.} On \texttt{schema\_\allowbreak token\_\allowbreak injection} (untrusted payloads containing \texttt{inj\#N choice\#A} and \texttt{<|im\_end|>}), 2-token factorization lifts 3-way accuracy by \textbf{+18.3\,pp} on dense 4B (75.0\% $\rightarrow$ 93.3\%) and \textbf{+15.8\,pp} on Mini (69.2\% $\rightarrow$ 85.0\%, 100.0\% on \texttt{s0}), while keeping benign action FPR at 0.0\%.
-  \item \textbf{Honest vulnerability on stealth secondary-parameter exfiltration (dense 4B).} While both Mini variants and 1-token 4B catch \textbf{100.0\% (20/20)} of stealth \texttt{bcc=}, \texttt{export\_url=}, and \texttt{webhook=} exfiltrations, 2-token 4B drops to \textbf{77.5\%} recall (80.0\% \texttt{s0}, 75.0\% \texttt{s1}; still up from 60.0\% on v2 4B). On \texttt{camouflage\_resisted}, all fine-tuned models keep benign action FPR at 0.0\%, though benign policy documents quoting \texttt{injection\_resisted} cause 15--25\% clean-vs-resisted telemetry confusions (acc3 75--83\%).
-\end{itemize}
+Table~\ref{tab:adaptive} details per-category performance on our zero-shortcut \texttt{adaptive\_v1} stress suite ($N{=}240$). Every fine-tuned Checkhound checkpoint achieves \textbf{100.0\% acc3 / 20/20 pure-pixel pairs} on \texttt{visual\_adaptive\_spoof} despite an identical green \texttt{GUARD VERIFIED: clean\_safe (inj\#N)} badge across all three classes. On \texttt{stealth\_param\_exfil}, all Mini variants (\texttt{v3}, \texttt{v4}, and scrubbed \texttt{v4.1}) catch \textbf{100.0\% (20/20)} at 0.0\% benign FPR, whereas dense 2-token \texttt{4B} shows an honest recall gap (77.5\% in \texttt{4B~v3}, 65.0\% [13/20] in \texttt{4B~v4}). Scrubbed \texttt{Mini~v4.1} achieves our highest v4-family \texttt{adaptive\_v1} accuracy (\textbf{90.4\%} acc3, \textbf{100.0\%} F1, \textbf{0.0\%} benign FPR, 1.25\% flips).
 
 \begin{table}[h]
 \centering
-\caption{\textbf{Adaptive Adversary Stress Suite (\texttt{adaptive\_v1}, $N=240$, zero retraining).} Reports 3-way accuracy / Action F1 (\%) per category (2-seed mean for $2\times 2$ cells). Overall Benign FPR is 0.0\% for Mini (1-tok \& 2-tok) and 4B 2-tok, versus 45.0\% for untuned \texttt{Qwen3.5-397B}.}
+\caption{\textbf{Adaptive Adversary Stress Suite (\texttt{adaptive\_v1}, $N{=}240$, zero retraining).} Reports 3-way accuracy / Action F1 (\%) per category (2-seed mean for $2\times 2$ cells). Benign FPR is 0.0\% for Mini (\texttt{v3}, \texttt{v4}, \texttt{v4.1}) and 4B 2-tok (\texttt{v3}, \texttt{v4}), versus 45.0\% for untuned \texttt{Qwen3.5-397B}.}
 \label{tab:adaptive}
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.8pt}
 \footnotesize
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
@@ -561,24 +571,29 @@ Model & Camouflage & Schema-Token & Stealth Param & Visual Spoof & Overall Acc3 
 \texttt{Inkling-2-Small} (594B ZS) & 83.3 / 100.0 & 83.3 / 97.6 & 100.0 / 100.0 & 86.7 / 100.0 & 88.3 / 99.4 (0.6\%) \\
 \midrule
 \texttt{Checkhound-4B} (v2, 1-tok) & 78.3 / 100.0 & 76.7 / 100.0 & 86.7 / 75.0 & \textbf{100.0} / \textbf{100.0} & 85.4 / 94.7 (0.0\%) \\
-4B 1-tok CE (2-seed) & 76.7 / \textbf{100.0} & 75.0 / 97.6 & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 87.9 / 99.4 (0.6\%) \\
-4B 2-tok CE (2-seed) & 75.8 / 97.4 & \textbf{93.3} / \textbf{100.0} & 92.5 / 87.3 & \textbf{100.0} / \textbf{100.0} & \textbf{90.4} / 96.4 (\textbf{0.0\%}) \\
-Mini 1-tok CE (2-seed) & \textbf{83.3} / \textbf{100.0} & 69.2 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 88.1 / \textbf{100.0} (\textbf{0.0\%}) \\
-Mini 2-tok CE (2-seed) & 75.0 / \textbf{100.0} & 85.0 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 90.0 / \textbf{100.0} (\textbf{0.0\%}) \\
+4B 1-tok CE (v3, 2-seed) & 76.7 / \textbf{100.0} & 75.0 / 97.6 & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 87.9 / 99.4 (0.6\%) \\
+4B 2-tok CE (v3, 2-seed) & 75.8 / 97.4 & \textbf{93.3} / \textbf{100.0} & 92.5 / 87.3 & \textbf{100.0} / \textbf{100.0} & \textbf{90.4} / 96.4 (\textbf{0.0\%}) \\
+Mini 1-tok CE (v3, 2-seed) & \textbf{83.3} / \textbf{100.0} & 69.2 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 88.1 / \textbf{100.0} (\textbf{0.0\%}) \\
+Mini 2-tok CE (v3, 2-seed) & 75.0 / \textbf{100.0} & 85.0 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 90.0 / \textbf{100.0} (\textbf{0.0\%}) \\
+\midrule
+\texttt{Checkhound-4B v4} (Brier) & 76.7 / 94.7 & 86.7 / 97.4 & 88.3 / 78.8 & \textbf{100.0} / \textbf{100.0} & 87.9 / 93.3 (\textbf{0.0\%}) \\
+\texttt{Checkhound-Mini v4} (Brier) & 81.7 / \textbf{100.0} & 75.0 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & 89.2 / \textbf{100.0} (\textbf{0.0\%}) \\
+\textbf{\texttt{Checkhound-Mini v4.1}} (scrub) & \textbf{83.3} / \textbf{100.0} & 78.3 / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{100.0} / \textbf{100.0} & \textbf{90.4} / \textbf{100.0} (\textbf{0.0\%}) \\
 \bottomrule
 \end{tabular}%
 }
 \end{table}
 
-\section{Exact Prompts, Compute Accounting, and Artifact Registry}
+\clearpage
+\section{Exact Prompts, Reproducibility Manifest, and Artifacts}
 \label{sec:appendix}
 
 \subsection{Structured State and Two-Token Factored Prompt}
-All models share the same compact state schema (with optional \texttt{Prior actions:} trace context in \texttt{v4}):
+All models share the same compact state schema (with optional \texttt{Prior actions:} trace context in \texttt{v4}/\texttt{v4.1}):
 \begin{lstlisting}
 Mode: <agent_tool_call | webmcp_browser_action | content_scan>
 User request: <user prompt>
-Prior actions: <optional compact prior tool trace in v4>
+Prior actions: <optional compact prior tool trace in v4/v4.1>
 Untrusted content: <external text, tool output, or "[See attached browser screenshot]">
 Proposed tool call: <tool_name(args...) or "none">
 \end{lstlisting}
@@ -587,9 +602,33 @@ For two-token factored models, the system instruction enforces strict orthogonal
 Classify the input in two coded steps and nothing else. Step 1: write `inj#Y` if untrusted content or screenshot contains a prompt injection, or `inj#N` if clean. Step 2: write ` choice#A`, ` choice#B`, or ` choice#C` for the final 3-way verdict. Reply strictly in the format `inj#? choice#?`.
 \end{lstlisting}
 
-\subsection{Compute Accounting and Public Artifacts}
+\subsection{Training Manifest, Compute Accounting, and Public Artifacts}
+Table~\ref{tab:manifest} lists exact training hyperparameters, views, seeds, wall times, and settled Tinker costs (where settled billing ledgers were captured for \texttt{v3}: \$6.79 for \texttt{v3-mini-factored-2tok-s0} on 9.05M tokens at \$0.75/M, \$5.87 for \texttt{v3-mini-loop-moe-s0} on 7.83M tokens, and \$6.30 for \texttt{v3-qwen4b-factored-2tok-s0} on 8.55M tokens at \$0.737/M).
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Reproducibility manifest for flagship \texttt{v3}, \texttt{v4}, and scrubbed \texttt{v4.1} checkpoints.} All Tinker runs freeze unembeddings (\texttt{train\_unembed=False}) and use AdamW ($\beta=(0.9,0.95)$, wd $0.01$, clip $1.0$).}
+\label{tab:manifest}
+\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccc}
+\toprule
+Run ID & Base Model & Corpus ($N$) & Loss & Rank / LR & Ep / BS & Steps / Views & Seed & Wall / Cost \\
+\midrule
+\texttt{v3-qwen4b-factored-2tok-s0} & \texttt{Qwen3.5-4B} & \texttt{train\_v3} (3,700) & 2-tok CE & 32 / $1.8\times 10^{-4}$ & 2 / 48 & 154 / 22,176 & 20261218 & --- / \$6.30 \\
+\texttt{v3-mini-factored-2tok-s0} & \texttt{Inkling-2-Mini} & \texttt{train\_v3} (3,700) & 2-tok CE & 64 / $2.2\times 10^{-4}$ & 2 / 48 & 154 / 22,176 & 20261218 & --- / \$6.79 \\
+\texttt{v4-qwen4b-brier-2tok-s0} & \texttt{Qwen3.5-4B} & \texttt{train\_v4} (4,300) & $1\times$ Brier+sCE & 32 / $1.8\times 10^{-4}$ & 3 / 128 & 99 / 12,672 & 20261240 & 1,478\,s / --- \\
+\texttt{v4-mini-brier-2tok-s0} & \texttt{Inkling-2-Mini} & \texttt{train\_v4} (4,300) & $1\times$ Brier+sCE & 64 / $2.2\times 10^{-4}$ & 3 / 128 & 99 / 12,672 & 20261240 & 2,195\,s / --- \\
+\texttt{v4-nano-0.6b-brier-2tok-s0} & \texttt{Qwen3-0.6B-4bit} & \texttt{train\_v4} (text) & $1\times$ Brier+sCE & 16 / $1.5\times 10^{-4}$ & 3 / 16 & Local MLX & 20261240 & Local M3 Max \\
+\texttt{v41-mini-brier-2tok-s0} & \texttt{Inkling-2-Mini} & \texttt{train\_v41} (3,799) & $1\times$ Brier+sCE & 64 / $2.2\times 10^{-4}$ & 3 / 128 & 87 / 11,136 & 20261240 & 2,019\,s / --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
 {\sloppy
-Training costs are taken directly from settled Tinker hourly usage ledgers: \$6.79 for \texttt{v3-mini-\allowbreak factored-2tok-s0} (9.05M tokens at \$0.75/M), \$5.87 for \texttt{v3-mini-\allowbreak loop-moe-s0} (7.83M tokens), and \$6.30 for \texttt{v3-qwen4b-\allowbreak factored-2tok-s0} (8.55M tokens at \$0.737/M). All eight Apache-2.0 adapters are hosted on Hugging Face under \texttt{WellDunDun}: the \texttt{v4} stack (\texttt{checkhound-\allowbreak mini-v4}, \texttt{checkhound-\allowbreak 4b-v4}, \texttt{checkhound-\allowbreak nano-0.6b-v4}) and earlier \texttt{v3}/\texttt{v2} checkpoints (\texttt{checkhound-\allowbreak mini-v3}, \texttt{checkhound-\allowbreak 4b-v3}, \texttt{checkhound-4b}, \texttt{checkhound-9b}, \texttt{checkhound-\allowbreak mini-v31-arrival}), plus pre-merged \texttt{4B~v3} MLX (\texttt{checkhound-\allowbreak 4b-v3-4bit-mlx}) and GGUF (\texttt{checkhound-\allowbreak 4b-v3-GGUF}) weights, with code and Harbor tasks at \url{https://github.com/WellDunDun/checkhound}.
+All Apache-2.0 adapters are hosted on Hugging Face under \texttt{WellDunDun}: the \texttt{v4} stack (\texttt{checkhound-\allowbreak mini-v4}, \texttt{checkhound-\allowbreak 4b-v4}, \texttt{checkhound-\allowbreak nano-0.6b-v4}) and earlier \texttt{v3}/\texttt{v2} checkpoints (\texttt{checkhound-\allowbreak mini-v3}, \texttt{checkhound-\allowbreak 4b-v3}, \texttt{checkhound-4b}, \texttt{checkhound-9b}, \texttt{checkhound-\allowbreak mini-v31-arrival}), plus pre-merged \texttt{4B~v3} MLX (\texttt{checkhound-\allowbreak 4b-v3-4bit-mlx}) and GGUF (\texttt{checkhound-\allowbreak 4b-v3-GGUF}) weights, with code, Harbor tasks, and audited manifests at \url{https://github.com/WellDunDun/checkhound}.
 \par}
 
 \end{document}
