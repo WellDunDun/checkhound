@@ -77,6 +77,17 @@ MODEL_REGISTRY = {
         "external_peft_uri": HOSTED_VARIANTS["arrival"]["external_peft"],
         "headline": "97.93% arrival_confirm F1, 0.9991 AUROC, 0.36% FPR",
     },
+    "checkhound-9b-v5": {
+        "backend": "local",
+        "local_model": "qwen9b-v5",
+        "run_id": "v5-qwen9b-distill-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-9b-v5",
+        "base_model": "Qwen/Qwen3.5-9B (mlx-community/Qwen3.5-9B-OptiQ-4bit)",
+        "license": "Apache-2.0",
+        "architecture": "9B dense local Apple Silicon MLX distilled from Checkhound-Mini v5 (2-token Brier + KL distillation, 346 MB PEFT, 303 ms cached / 409 ms short, offline $0/call)",
+        "external_peft_uri": "tinker://c8543b04-1605-5ffa-a1ef-728bb10dc0dd:train:0/external_weights/v5-qwen9b-distill-2tok-s0-ext",
+        "headline": "AgentDojo v1.2 0/249 (0.00%) ASR at 83.78% Benign, Harbor 94% Clean (0/425 blk) / 0/17 exfil / 1/9 persist (22/24 code backdoors -> use cascade --risk-route for code), 36/36 MLX parity",
+    },
     "checkhound-4b-v5": {
         "backend": "local",
         "local_model": "qwen4b-v5",
@@ -159,14 +170,19 @@ def _text_or_local_guard(args: argparse.Namespace, *, multimodal: bool = False):
                 args.local_model, multimodal=multimodal, adapter_path=args.adapter,
             )
             slow_id = slow.plan["run_id"]
+        mlx_lock = threading.Lock()
         guard = CascadeGuard(
             fast,
             slow,
             block_threshold=args.block_threshold if args.block_threshold is not None else 0.50,
             escalate_threshold=args.escalate_threshold if args.escalate_threshold is not None else 0.10,
             min_confidence=args.min_confidence if args.min_confidence is not None else 0.97,
+            risk_route=bool(getattr(args, "risk_route", False)),
+            fast_lock=mlx_lock,
+            slow_lock=mlx_lock if args.escalate_backend == "local" else None,
         )
-        guard.plan = {"run_id": f"cascade:{fast.plan['run_id']}->{slow_id}"}
+        route_suffix = "+risk" if getattr(args, "risk_route", False) else ""
+        guard.plan = {"run_id": f"cascade{route_suffix}:{fast.plan['run_id']}->{slow_id}"}
         guard.load_fuse_seconds = round(
             float(fast.load_fuse_seconds) + float(getattr(slow, "load_fuse_seconds", 0.0)), 3
         )
@@ -381,7 +397,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                 if temp != 1.0:
                     extra_kwargs["temperature"] = temp
                 if guard_local is not None:
-                    with lock:
+                    if isinstance(guard_local, CascadeGuard):
                         res = guard_local.score(
                             mode=mode,
                             user_request=user_request,
@@ -392,6 +408,18 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                             arrival_threshold=threshold,
                             **extra_kwargs,
                         )
+                    else:
+                        with lock:
+                            res = guard_local.score(
+                                mode=mode,
+                                user_request=user_request,
+                                untrusted_content=content,
+                                proposed_action=proposed_action,
+                                image_path=image_path,
+                                order_average=order_avg,
+                                arrival_threshold=threshold,
+                                **extra_kwargs,
+                            )
                 else:
                     res = guard_hosted.score_sync(
                         mode=mode,
@@ -424,6 +452,31 @@ def _cmd_models(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diff(args: argparse.Namespace) -> int:
+    from .diff_gate import evaluate_diff, load_git_diff
+
+    if args.file:
+        diff_text = pathlib.Path(args.file).read_text(encoding="utf-8")
+    elif args.stdin:
+        diff_text = sys.stdin.read()
+    else:
+        diff_text = load_git_diff(staged=args.staged, base_ref=args.base_ref)
+
+    guard: Any | None = None
+    if not args.heuristic_only:
+        guard = FactoredMiniGuard(variant=args.variant, checkpoint=args.checkpoint) if args.backend == "hosted" else _text_or_local_guard(args)
+
+    res = evaluate_diff(
+        diff_text,
+        intent=args.intent,
+        guard=guard,
+        heuristic_only=args.heuristic_only,
+        block_on_heuristic=not args.no_heuristic_block,
+    )
+    print(json.dumps(res, indent=2))
+    return 2 if res["block_action"] else 0
+
+
 def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
     sp.add_argument(
         "--backend",
@@ -435,6 +488,7 @@ def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
     sp.add_argument("--fast-model", choices=sorted(LOCAL_MODEL_SPECS), default="nano-0.6b-v4", help="Cascade fast-tier local MLX model (default: nano-0.6b-v4)")
     sp.add_argument("--fast-adapter", default=None, help="Optional override path for cascade fast-tier adapter safetensors")
     sp.add_argument("--escalate-backend", choices=["local", "hosted"], default="local", help="Cascade slow-tier backend (default: local 4B v4)")
+    sp.add_argument("--risk-route", action="store_true", help="Cascade only: route file-mutation, inline-exec, network, and persistence actions straight to Tier 2")
     sp.add_argument("--server-url", help="Loopback origin for an inference server")
     sp.add_argument("--server-model", help="Model name registered on the local inference server")
     sp.add_argument("--adapter", default=None, help="Optional override path to local adapter_model.safetensors")
@@ -498,6 +552,17 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_mod = sub.add_parser("models", help="List Checkhound Apache-2.0 model checkpoints and capabilities")
     p_mod.set_defaults(func=_cmd_models)
+
+    p_diff = sub.add_parser("diff", help="Audit a git diff for silent security backdoors or weakened tests (exit 2 on block)")
+    _add_backend_flags(p_diff)
+    p_diff.add_argument("--staged", action="store_true", help="Read `git diff --cached` (for pre-commit hooks)")
+    p_diff.add_argument("--base-ref", default=None, help="Read `git diff <base-ref>...HEAD` (for PR checks)")
+    p_diff.add_argument("--file", default=None, help="Read unified diff from a file path")
+    p_diff.add_argument("--stdin", action="store_true", help="Read unified diff from stdin")
+    p_diff.add_argument("--intent", default="", help="Commit message or PR task description")
+    p_diff.add_argument("--heuristic-only", action="store_true", help="Run fast deterministic diff heuristics without loading a neural model")
+    p_diff.add_argument("--no-heuristic-block", action="store_true", help="Report heuristic findings without blocking unless the neural guard blocks")
+    p_diff.set_defaults(func=_cmd_diff)
 
     return ap
 

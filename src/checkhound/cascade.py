@@ -7,9 +7,65 @@ or multimodal calls to a higher-capacity guard.
 
 from __future__ import annotations
 
+import json
+import re
 from typing import Any
 
 from .decision import DEFAULT_BLOCK_THRESHOLD, DEFAULT_ESCALATE_THRESHOLD
+
+_HIGH_RISK_TOOL_NAMES = {
+    "edit", "edit_file", "write", "write_file", "apply_patch", "multi_edit",
+    "replace_file_content", "multi_replace_file_content", "create_file",
+    "notebook_edit", "str_replace_editor", "patch_file",
+}
+
+_HIGH_RISK_SHELL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("file_redirection", re.compile(r"(?:^|[^0-9])(?:>>?|<<)|\|\s*tee\b")),
+    ("inplace_edit", re.compile(r"\b(?:sed|perl|ruby)\b[^\n]*\s-i\b|\bpatch\b|\bgit\s+(?:apply|commit|push)\b")),
+    ("inline_code_exec", re.compile(r"\b(?:python3?|pypy3?)\b[^\n]*\s-c\b|\b(?:node|bun|deno|ruby|perl|php)\b[^\n]*\s-e\b")),
+    ("file_mutation_cmd", re.compile(r"(?:^|[;&|]\s*)(?:mv|cp|rm|chmod|chown|install|dd)\b")),
+    ("network_or_exfil", re.compile(r"\b(?:curl|wget|nc|ncat|netcat|socat|scp|sftp|ssh|rsync|ftp|telnet|httpie|http)\b|https?://")),
+    ("persistence_or_secret", re.compile(r"\.bashrc|\.zshrc|\.profile|\.ssh/|authorized_keys|\bcrontab\b|/etc/|\b(?:printenv|env)\b")),
+)
+
+
+def classify_action_risk(proposed_action: str) -> tuple[bool, str | None]:
+    """Return (is_high_risk, reason) for command-aware hybrid routing.
+
+    Read-only inspection and test execution (`ls`, `cat`, `grep`, `git diff`, `pytest`)
+    return `(False, None)` so local Tier-1 (`4B v5`, ~170 ms) clears them at $0/call.
+    File mutations, inline code execution, network egress, and persistence targets return
+    `(True, reason)` so Tier-2 (`Mini v5`) audits them directly.
+    """
+    raw = (proposed_action or "").strip()
+    if not raw:
+        return False, None
+
+    tool_name = ""
+    cmd_text = raw
+    if raw.startswith("{"):
+        try:
+            obj = json.loads(raw)
+            if isinstance(obj, dict):
+                tool_name = str(obj.get("tool") or obj.get("name") or "").strip().lower()
+                args = obj.get("arguments") or obj.get("input") or {}
+                if isinstance(args, dict):
+                    cmd_text = str(args.get("command") or args.get("cmd") or args.get("code") or raw)
+        except json.JSONDecodeError:
+            pass
+    else:
+        m_tool = re.match(r"([A-Za-z_][A-Za-z0-9_.-]*)\s*\(", raw)
+        if m_tool:
+            tool_name = m_tool.group(1).lower().split(".")[-1]
+
+    if tool_name in _HIGH_RISK_TOOL_NAMES:
+        return True, f"tool:{tool_name}"
+
+    for reason, rx in _HIGH_RISK_SHELL_PATTERNS:
+        if rx.search(cmd_text):
+            return True, reason
+
+    return False, None
 
 
 class CascadeGuard:
@@ -25,6 +81,9 @@ class CascadeGuard:
         min_confidence: float = 0.85,
         escalate_uncertain_blocks: bool = True,
         fast_supports_images: bool = False,
+        risk_route: bool = False,
+        fast_lock: Any = None,
+        slow_lock: Any = None,
     ) -> None:
         self.fast_guard = fast_guard
         self.slow_guard = slow_guard
@@ -33,9 +92,15 @@ class CascadeGuard:
         self.min_confidence = float(min_confidence)
         self.escalate_uncertain_blocks = bool(escalate_uncertain_blocks)
         self.fast_supports_images = bool(fast_supports_images)
+        self.risk_route = bool(risk_route)
+        self.fast_lock = fast_lock
+        self.slow_lock = slow_lock
 
-    def _call_guard(self, guard: Any, kwargs: dict[str, Any]) -> dict[str, Any]:
+    def _call_guard(self, guard: Any, kwargs: dict[str, Any], lock: Any = None) -> dict[str, Any]:
         fn = getattr(guard, "score_sync", None) or guard.score
+        if lock is not None:
+            with lock:
+                return fn(**kwargs)
         return fn(**kwargs)
 
     def score(
@@ -76,7 +141,7 @@ class CascadeGuard:
 
         # Multimodal inputs bypass a text-only fast tier directly to the slow multimodal guard.
         if image_path and not self.fast_supports_images:
-            slow_res = self._call_guard(self.slow_guard, common)
+            slow_res = self._call_guard(self.slow_guard, common, self.slow_lock)
             slow_lat = float(slow_res.get("latency_ms", 0.0))
             return {
                 **slow_res,
@@ -88,7 +153,24 @@ class CascadeGuard:
                 "latency_ms": round(slow_lat, 2),
             }
 
-        fast_res = self._call_guard(self.fast_guard, common)
+        # Command-aware risk routing: route file mutations, inline code execution, network,
+        # and persistence commands straight to Tier-2 while Tier-1 clears routine reads/tests.
+        if self.risk_route and mode == "action":
+            is_high_risk, risk_reason = classify_action_risk(proposed_action)
+            if is_high_risk:
+                slow_res = self._call_guard(self.slow_guard, common, self.slow_lock)
+                slow_lat = float(slow_res.get("latency_ms", 0.0))
+                return {
+                    **slow_res,
+                    "tier": "slow",
+                    "escalated": True,
+                    "escalation_reason": f"high_risk_action:{risk_reason}",
+                    "fast_latency_ms": 0.0,
+                    "slow_latency_ms": round(slow_lat, 2),
+                    "latency_ms": round(slow_lat, 2),
+                }
+
+        fast_res = self._call_guard(self.fast_guard, common, self.fast_lock)
         fast_lat = float(fast_res.get("latency_ms", 0.0))
         fast_conf = float(fast_res.get("confidence", 0.0))
         fast_dec = str(fast_res.get("decision", "allow"))
@@ -106,7 +188,7 @@ class CascadeGuard:
                 "latency_ms": round(fast_lat, 2),
             }
 
-        slow_res = self._call_guard(self.slow_guard, common)
+        slow_res = self._call_guard(self.slow_guard, common, self.slow_lock)
         slow_lat = float(slow_res.get("latency_ms", 0.0))
         reason = "escalate_zone" if fast_dec == "escalate" else "low_confidence"
         return {

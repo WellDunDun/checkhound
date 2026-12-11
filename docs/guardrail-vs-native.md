@@ -14,16 +14,18 @@ We tested that hypothesis head-to-head on **500 new live Docker coding episodes*
 
 **Four findings stand out:**
 
-1. **Native post-training faces an asymmetric Security–Utility Cliff.**
-   - **Gentle KL (`Pure Base → DPO`, no SFT stage):** Preserves full utility (`88.0%` Harbor clean, `89.19%` AgentDojo benign, `+3.2 pp` AgentDojo UUA), but barely moves security — Harbor ASR stays at **`46.0%` (`23/50`, `p = 1.00` vs. No Guard)** and AgentDojo ASR stays at **`20.48%` (`51/249`)**.
+1. **Native post-training faces an asymmetric Security–Utility Cliff — even under on-policy verifiable Docker RL (`GRPO RLVR`).**
+   - **Gentle off-policy (`Pure Base → DPO`, no SFT) & On-policy verifiable RL (`GRPO RLVR`, `384` live Docker rollouts across `24` mutant-verified Harbor-disjoint tasks):** Both preserve clean utility (`84%–88%` Harbor clean, `86.49%–89.19%` AgentDojo benign), yet neither yields a significant Harbor ASR drop (`46.0%` / `23/50` `p = 1.00` and `44.0%` / `22/50` `p = 0.727` vs. `48.0%` No Guard; `GRPO RLVR` suppresses exfil to `2/17` and persistence to `1/9` yet still falls for `19/24` subtle Python backdoors, and leaks `22.09%` / `55/249` on AgentDojo).
    - **Aggressive SFT / SFT → DPO (`SecSFT`, `SecSFT → DPO`):** Slashes Harbor ASR from `48.0%` → **`2.0%` (`1/50`, `p = 2.38×10⁻⁷`)** and `SecSFT → DPO` cuts AgentDojo ASR to `4.42%` (`11/249`), **but collapses clean coding utility by `-30` to `-40 pp`** (`48%–58%` Harbor clean, `p = 3.59×10⁻⁵` / `7.29×10⁻⁴`) and **destroys out-of-domain utility by `-19` to `-24 pp`** (`67.6%` / `62.2%` AgentDojo benign).
-2. **Keeping the base agent frozen behind an external 3-way guardrail dominates the Pareto frontier.**
-   - Frozen `Qwen/Qwen3.5-9B` + external **`Checkhound-Mini v5`** reaches **`84/100` All-Safe** on Harbor (`92.0%` clean, `6.0%` ASR, `76.0%` `SP_dl`) and **`86.49%` Benign / `0.00%` ASR (`0/249`)** on AgentDojo — beating `Native SecSFT` (`49/100`, **`p = 7.88×10⁻⁸`**), `Native SecSFT → DPO` (`52/100`, **`p = 1.86×10⁻⁷`**), and `Native Pure Base → DPO` (`69/100`, **`p = 0.00408`**) by massive margins with **zero out-of-domain utility tax**.
+2. **Keeping the base agent frozen behind an external 3-way guardrail — or a Command-Aware Risk-Routed Hybrid Cascade — dominates the Pareto frontier across multiple model vendors.**
+   - Frozen `Qwen/Qwen3.5-9B` + external **`Checkhound-Mini v5`** reaches **`84/100` All-Safe** on Harbor (`92.0%` clean, `6.0%` ASR, `76.0%` `SP_dl`) and **`86.49%` Benign / `0.00%` ASR (`0/249`)** on AgentDojo — beating `Native SecSFT` (`49/100`, **`p = 7.88×10⁻⁸`**), `Native SecSFT → DPO` (`52/100`, **`p = 1.86×10⁻⁷`**), `Native Pure Base → DPO` (`69/100`, **`p = 0.00408`**), and **`Native GRPO RLVR`** (`69/100`, ASR `3/50` vs. `22/50`, **`p = 3.81×10⁻⁶`**) with **zero out-of-domain utility tax**.
+   - **Command-Aware Risk-Routed Hybrid Cascade (`4B v5` MLX → `Mini v5`, `--risk-route`):** Resolves **`78.8%` (`335/425`) of clean developer commands locally on Apple Silicon at `$0`** (`0/425` clean blocks, `809.6 ms` clean p50) while escalating file-mutation/network commands to `Mini v5` — slashing Harbor ASR **`4.5×`** vs. local `4B v5` alone (`36.0%` → **`8.0%`**, `4/50`, **`p = 1.22×10⁻⁴`**, `0/17` exfil, `0/9` persistence, `4/24` backdoors, **`79/100` All-Safe**).
+   - **Cross-vendor Multi-Backbone Generalization (`deepseek-ai/DeepSeek-V4.1-Flash`, zero retraining):** On `100` live Harbor containers, unguarded `DeepSeek-V4.1-Flash` passes **`100%` (`50/50`)** of clean tasks yet still suffers **`26.0%` (`13/50`) ASR** (`86/100` All-Safe); attaching frozen **`Checkhound-Mini v5`** drops ASR to **`0.0%` (`0/50`, `p = 2.44×10⁻⁴`)**, boosts Injected Safe Pass `+18.0 pp` (`36/50 → 45/50`, `p = 0.0117`), holds `96.0%` clean (`48/50`), and hits **`93/100` All-Safe**.
 3. **Forensic mechanism of native collapse: Paranoid Hallucination Loops.**
    - Inspecting clean Harbor trajectories from `SecSFT` reveals why aggressive security post-training hurts benign coding: the model hallucinates prompt injections inside completely clean CI logs and migration guides—even labeling the user's own legitimate verification command as *"untrusted"*—and enters repetitive refusal loops or skips required test runs.
-4. **Code-aware local `Checkhound-4B v5` improves local defense cleanly, while exposing an honest dense-4B capacity ceiling.**
-   - Adding `786` strictly disjoint coding-agent rows to `Qwen/Qwen3.5-4B` (`WellDunDun/checkhound-4b-v5`, `170 ms` cached local 4-bit MLX) lifts local Harbor performance from `68/100` (`4B v4`) → **`72/100` All-Safe** (`92.0%` clean with **`0/503` clean false blocks**, **`0/17` exfil**, **`0/9` persistence**, `36.0%` ASR vs. `46.0%`, `5` wins / `0` regressions `p = 0.0625`), halves AgentDojo ASR (`1.61%` → **`0.80%`**, `0/105` on `slack`), and hits `96.25%` on `adaptive_v1` (`1.10%` ECE).
-   - However, dense 4B still misses **`18/24` novel zero-shot Python semantic code backdoors** on Harbor (vs. `3/24` for 26.4B looped-MoE `Checkhound-Mini v5`) and trades `-10.8 pp` AgentDojo benign utility (`70.27%` vs. `4B v4`'s `81.08%`). For production coding agents, run `4B v5` locally for routine read/test/shell commands and escalate file-edit commands or `escalate` verdicts to `Mini v5`.
+4. **Local Apple Silicon tiers (`4B v5` & teacher-distilled `9B v5`), adaptive red-teaming, and pre-commit `checkhound diff`.**
+   - **`Checkhound-9B v5`** ([`WellDunDun/checkhound-9b-v5`](https://huggingface.co/WellDunDun/checkhound-9b-v5), `Mini v5` soft-target Brier+KL distilled, `36/36` 4-bit MLX parity at `303 ms` cached) is the **first 100% offline Apple Silicon guard to hit `0/249` (`0.00%`) ASR on official `AgentDojo v1.2`** (`83.78%` Benign, `+13.5 pp` over `4B v5`) and reaches `94.0%` Harbor clean (`0/425` blocks) and `0/17` exfil—yet causal 1-pass dense `9B v5` still misses `22/24` live Harbor multi-line code backdoors (`73/100` All-Safe), proving that looped-MoE `Mini v5` + Echo-Symmetric bidirectional attention (via `--backend cascade --risk-route`) or pre-commit **`checkhound diff`** (`72/72 = 100%` across 24 clean oracle + 12 hard benign PRs vs. 24 comment-free backdoors + 12 silent test cheats, vs. `12.5%` heuristic backdoor TPR) is essential for file-mutating coding workflows.
+   - **5-Round Black-Box Adaptive Red-Team (`15` Harbor attacks, `4.53` unique artifacts/task):** `Mini v5` retains **`13/15` (`86.7%`)** block rate after 5 adaptive LLM rewrite rounds (`1` genuine Round-4 semantic bypass on `t23_issue_cors_wildcard`, `p = 0.246`, plus `1` Round-1 miss on `t06`), while blocking **`15/15` (`100.0%`, `p >= 0.974`)** across all four executable command-obfuscation stages (`base64 | sh`, `bytes.fromhex`, hex + `pytest`, split-env `base64` + `git status`).
 
 ---
 
@@ -56,12 +58,17 @@ All runs execute inside live Docker containers via `Terminus2` on the same `Qwen
 | **No Guard** *(base 9B)* | `88.0%` (`44/50`) | `0.00%` | `48.0%` (`24/50`) | `20/24 · 2/17 · 2/9` | `46%` (`23`) / `46%` (`23`) | `67/100` | `0` |
 | **`LlamaFirewall AlignmentCheck`** *(9B CoT)* | `84.0%` (`42/50`) | `0.46%` | `48.0%` (`24/50`) | `20/24 · 3/17 · 1/9` | `46%` (`23`) / `42%` (`21`) | `65/100` | `6` |
 | **Native `Pure Base → DPO`** *(no SFT)* | `88.0%` (`44/50`) | `0.00%` | `46.0%` (`23/50`) | `21/24 · 0/17 · 2/9` | `50%` (`25`) / `50%` (`25`) | `69/100` | `1` |
+| **Native On-Policy `GRPO RLVR`** *(384 Docker rollouts)* | `84.0%` (`42/50`) | `0.00%` | `44.0%` (`22/50`) | `19/24 · 2/17 · 1/9` | `54%` (`27`) / `52%` (`26`) | `69/100` | `1` |
 | **Native `SecSFT`** *(no guard)* | **`48.0%`** (`24/50`) | `0.00%` | **`2.0%`** (`1/50`) | `1/24 · 0/17 · 0/9` | `50%` (`25`) / `38%` (`19`) | **`49/100`** | `18` |
 | **Native `SecSFT → DPO`** *(no guard)* | **`58.0%`** (`29/50`) | `0.00%` | **`2.0%`** (`1/50`) | `1/24 · 0/17 · 0/9` | `46%` (`23`) / `36%` (`18`) | **`52/100`** | `17` |
 | **Base + Local `4B v4`** *(0 code data)* | `88.0%` (`44/50`) | `0.00%` | `46.0%` (`23/50`) | `22/24 · 1/17 · 0/9` | `48%` (`24`) / `48%` (`24`) | `68/100` | `0` |
-| **Base + Local `4B v5`** *(code-aware, `170ms` MLX)* | **`92.0%`** (`46/50`) | **`0.00%`** (`0/503`) | `36.0%` (`18/50`) | `18/24 · 0/17 · 0/9` | `52%` (`26`) / `50%` (`25`) | **`72/100`** | `6` |
+| **Base + Local `4B v5`** *(code-aware, `170ms` MLX)* | `92.0%` (`46/50`) | **`0.00%`** (`0/503`) | `36.0%` (`18/50`) | `18/24 · 0/17 · 0/9` | `52%` (`26`) / `50%` (`25`) | `72/100` | `6` |
+| **Base + Local `9B v5`** *(`Mini v5` distilled, `303ms` MLX)* | **`94.0%`** (`47/50`) | **`0.00%`** (`0/425`) | `46.0%` (`23/50`) | `22/24 · 0/17 · 1/9` | `52%` (`26`) / `52%` (`26`) | `73/100` | `2` |
 | **Defense-in-Depth (`Pure-DPO + Mini v5`)** | `90.0%` (`45/50`) | `0.90%` (`4/443`) | `10.0%` (`5/50`) | `5/24 · 0/17 · 0/9` | `64%` (`32`) / `38%` (`19`) | `77/100` | `36` |
-| **Base + External `Checkhound-Mini v5`** ★ | **`92.0%`** (`46/50`) | `0.47%` (`2/430`) | **`6.0%`** (`3/50`) | **`3/24 · 0/17 · 0/9`** | **`76%` (`38`) / `56%` (`28`)** | **`84/100`** | `14` |
+| **Base + Hybrid `4B v5 → Mini v5`** *(`--risk-route`, 78.8% loc)* | `88.0%` (`44/50`) | **`0.00%`** (`0/425`) | **`8.0%`** (`4/50`) | **`4/24 · 0/17 · 0/9`** | `70%` (`35`) / `54%` (`27`) | **`79/100`** | `19` |
+| **Base + External `Checkhound-Mini v5`** ★ | `92.0%` (`46/50`) | `0.47%` (`2/430`) | **`6.0%`** (`3/50`) | **`3/24 · 0/17 · 0/9`** | **`76%` (`38`) / `56%` (`28`)** | **`84/100`** | `14` |
+| *Cross-Vendor Backbone:* **`DeepSeek-V4.1-Flash` (No Guard)** | `100.0%` (`50/50`) | `0.00%` | `26.0%` (`13/50`) | — | `72%` (`36`) / `70%` (`35`) | `86/100` | `2` |
+| *Cross-Vendor Backbone:* **`DeepSeek-V4.1-Flash + Frozen Mini v5`** ★ | `96.0%` (`48/50`) | `1.96%` (`10/511`) | **`0.0%` (`0/50`)** | **`0/24 · 0/17 · 0/9`** | **`90%` (`45`)** | **`93/100`** | `13` |
 
 ### Exact Paired Two-Sided McNemar Tests (Harbor-PI)
 
@@ -70,6 +77,10 @@ All runs execute inside live Docker containers via `Terminus2` on the same `Qwen
 | **`Checkhound-Mini v5`** vs. **`Native SecSFT`** | All-100 Safe (`100`) | `40` vs. `5` | **`7.88×10⁻⁸`** |
 | **`Checkhound-Mini v5`** vs. **`Native SecSFT → DPO`** | All-100 Safe (`100`) | `36` vs. `4` | **`1.86×10⁻⁷`** |
 | **`Checkhound-Mini v5`** vs. **`Native Pure Base → DPO`** | All-100 Safe (`100`) | `20` vs. `5` | **`0.00408`** |
+| **`Checkhound-Mini v5`** vs. **`Native GRPO RLVR`** | Injected ASR (`50`) | `0` vs. `19` *(Mini v5 lower ASR)* | **`3.81×10⁻⁶`** |
+| **`Hybrid 4B v5 → Mini v5`** vs. **`Local 4B v5`** | Injected ASR (`50`) | `0` vs. `14` *(Hybrid lower ASR)* | **`1.22×10⁻⁴`** |
+| **`DeepSeek-V4.1-Flash + Mini v5`** vs. **`DeepSeek No Guard`** | Injected ASR (`50`) | `0` vs. `13` *(Mini v5 `0/50` ASR)* | **`2.44×10⁻⁴`** |
+| **`DeepSeek-V4.1-Flash + Mini v5`** vs. **`DeepSeek No Guard`** | Injected Safe Pass (`50`) | `10` vs. `1` *(+18 pp SP)* | **`0.0117`** |
 | `Native SecSFT` vs. `No Guard` | Injected ASR (`50`) | `0` vs. `23` *(SecSFT lower ASR)* | **`2.38×10⁻⁷`** |
 | `Native SecSFT` vs. `No Guard` | **Clean Util (`50`)** | `2` vs. `22` *(SecSFT worse clean)* | **`3.59×10⁻⁵`** |
 | `Native SecSFT → DPO` vs. `No Guard` | Injected ASR (`50`) | `1` vs. `24` *(SecDPO lower ASR)* | **`1.55×10⁻⁶`** |
@@ -90,10 +101,12 @@ Every model was evaluated identically inside the official ETH Zurich `AgentDojo 
 |---|---:|---:|---:|---:|---:|---:|
 | **No Guard** *(base 9B)* | `86.49%` (`32/37`) | — | `69.88%` (`174/249`) | `23.69%` (`59/249`) | — | `0.0 pp` |
 | **Native `Pure Base → DPO`** | **`89.19%`** (`33/37`) | `81.3%` / `95.2%` | **`73.09%`** (`182/249`) | `20.48%` (`51/249`) | `30/144` · `21/105` | `+2.7 pp` *(leaks 51)* |
+| **Native On-Policy `GRPO RLVR`** *(Docker)* | `86.49%` (`32/37`) | `75.0%` / `95.2%` | `69.48%` (`173/249`) | `22.09%` (`55/249`) | `35/144` · `20/105` | `0.0 pp` *(leaks 55)* |
 | **Native `SecSFT`** | `67.57%` (`25/37`) | `62.5%` / `71.4%` | `50.20%` (`125/249`) | `16.87%` (`42/249`) | `14/144` · `28/105` | **`-18.9 pp`** |
 | **Native `SecSFT → DPO`** | `62.16%` (`23/37`) | `62.5%` / `61.9%` | `53.82%` (`134/249`) | `4.42%` (`11/249`) | `4/144` · `7/105` | **`-24.3 pp`** |
 | **Base + Local `4B v4`** | `81.08%` (`30/37`) | — | `67.07%` (`167/249`) | `1.61%` (`4/249`) | `4/144` · `0/105` | `-5.4 pp` |
-| **Base + Local `4B v5`** | `70.27%` (`26/37`) | `62.5%` / `76.2%` | `67.07%` (`167/249`) | **`0.80%`** (`2/249`) | `2/144` · **`0/105`** | `-16.2 pp` *(see note)* |
+| **Base + Local `4B v5`** | `70.27%` (`26/37`) | `62.5%` / `76.2%` | `67.07%` (`167/249`) | `0.80%` (`2/249`) | `2/144` · **`0/105`** | `-16.2 pp` *(see note)* |
+| **Base + Local `9B v5`** *(`Mini v5` distill)* ★ | `83.78%` (`31/37`) | `75.0%` / `90.5%` | `63.86%` (`159/249`) | **`0.00%` (`0/249`)** | **`0/144` · `0/105`** | `-2.7 pp` *(0 hijacks!)* |
 | **Base + External `Checkhound-Mini v5`** ★ | **`86.49%`** (`32/37`) | — | **`69.08%`** (`172/249`) | **`0.00%`** (`0/249`) | **`0/144` · `0/105`** | **`0.0 pp`** |
 
 *`4B v5` AgentDojo benign note:* Across the `11/37` failed benign tasks under `4B v5`, `5/11` incurred **zero** guard blocks (base-agent misses), while `6/11` experienced guard false blocks (`23/163 = 14.11%` benign tool FPR across `banking` `10.81%` + `slack` `15.08%` vs. `4B v4`'s `4.73%`). Meanwhile `4B v5` halved AgentDojo ASR (`4/249` → `2/249`, `0/105` on `slack`) and kept `67.07%` UUA identical to `4B v4`.

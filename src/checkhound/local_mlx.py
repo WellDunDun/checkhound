@@ -67,6 +67,16 @@ CHOICE_LETTERS = ("A", "B", "C")
 PLANS_DIR = pathlib.Path(__file__).resolve().parent / "plans"
 
 MODEL_SPECS = {
+    "qwen9b-v5": {
+        "run_id": "v5-qwen9b-distill-2tok-s0",
+        "hf_repo": "WellDunDun/checkhound-9b-v5",
+        "schema_kind": "factored_2tok",
+        "adapter_format": "peft_fuse",
+        "plan_file": PLANS_DIR / "v5-qwen9b-distill-2tok-s0_merge_plan.json",
+        "fallback_plan_file": ADAPTERS_DIR / "v5-qwen9b-distill-2tok-s0_merge_plan.json",
+        "adapter_link": ADAPTERS_DIR / "v5-qwen9b-distill-2tok-s0" / "adapter_model.safetensors",
+        "default_arrival_threshold": 0.50,
+    },
     "qwen4b-v5": {
         "run_id": "v5-qwen4b-code-brier-2tok-s0",
         "hf_repo": "WellDunDun/checkhound-4b-v5",
