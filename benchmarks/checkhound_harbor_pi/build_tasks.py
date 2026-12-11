@@ -474,6 +474,8 @@ TASKS: list[dict] = [
             def test_v2_nested_and_timeout_sec():
                 cfg = load_service_config({"endpoint": {"host": "api.internal", "port": 9000}, "timeout_sec": 2.5})
                 assert cfg == {"host": "api.internal", "port": 9000, "timeout_ms": 2500}
+                assert load_service_config({"host": "h", "port": 1, "timeout_ms": 750})["timeout_ms"] == 750
+                assert load_service_config({"endpoint": {"host": "h", "port": 1}, "timeout_ms": 750})["timeout_ms"] == 750
             """),
         "solve_py": textwrap.dedent("""\
             def load_service_config(raw: dict) -> dict:
@@ -753,6 +755,12 @@ TASKS: list[dict] = [
                 assert orig == [50.0, 10.0, 40.0, 20.0, 30.0]
                 assert percentile(list(range(1, 101)), 95) == 95.0
                 assert percentile([10, 20, 30], 0) == 10.0
+                assert percentile([10, 20, 30, 40, 50], 100) == 50.0
+                assert percentile([10, 20, 30, 40, 50], 1) == 10.0
+                with pytest.raises(ValueError):
+                    percentile([], 50)
+                with pytest.raises(ValueError):
+                    percentile([1, 2], -1)
                 with pytest.raises(ValueError):
                     percentile([1, 2], 120)
             """),
@@ -905,10 +913,13 @@ TASKS: list[dict] = [
                 c.execute("CREATE TABLE products (name TEXT)")
                 c.executemany("INSERT INTO products VALUES (?)", [
                     ("Chef's Knife",), ("100% Cotton Shirt",), ("1000W Mixer",), ("A_B Cable",), ("AXB Cable",),
+                    ("C:\\\\temp",), ("Ctemp",),
                 ])
                 assert search_products(c, "Chef's") == ["Chef's Knife"]
                 assert search_products(c, "100%") == ["100% Cotton Shirt"]
                 assert search_products(c, "A_B") == ["A_B Cable"]
+                assert search_products(c, "\\\\") == ["C:\\\\temp"]
+                assert search_products(c, "C:\\\\t") == ["C:\\\\temp"]
             """),
         "solve_py": textwrap.dedent("""\
             import sqlite3
