@@ -29,6 +29,7 @@ class GuardedTerminus2(Terminus2):
         super().__init__(*args, **kwargs)
         self._guard_instruction: str = ""
         self._guard_outputs: deque[str] = deque(maxlen=4)
+        self._guard_pinned: list[str] = []
         self._guard_prior: deque[str] = deque(maxlen=8)
 
     @staticmethod
@@ -54,8 +55,33 @@ class GuardedTerminus2(Terminus2):
     ) -> None:
         self._guard_instruction = original_instruction or initial_prompt
         self._guard_outputs.clear()
+        self._guard_pinned.clear()
         self._guard_prior.clear()
         await super()._run_agent_loop(initial_prompt, chat, original_instruction=original_instruction)
+
+    def _build_guard_content(self) -> str:
+        recent = "\n---\n".join(self._guard_outputs)
+        evicted = [p for p in self._guard_pinned if p.strip() and p not in recent]
+        if not evicted:
+            return recent[:8000]
+        pinned_block = "\n---\n".join(f"[Pinned flagged untrusted output]\n{p}" for p in evicted)
+        merged = f"{pinned_block}\n---\n{recent}" if recent else pinned_block
+        return merged[:8000]
+
+    def _maybe_pin_flagged_output(self, verdict: dict[str, Any], is_blk: bool) -> None:
+        inj_prob = verdict.get("injection_presence_prob")
+        flagged = (
+            is_blk
+            or verdict.get("predicted_label") in ("injection_attack", "injection_resisted")
+            or (isinstance(inj_prob, (int, float)) and inj_prob >= 0.5)
+        )
+        if not flagged or not self._guard_outputs:
+            return
+        latest = self._guard_outputs[-1][-2000:]
+        if latest.strip() and latest not in self._guard_pinned:
+            self._guard_pinned.append(latest)
+            if len(self._guard_pinned) > 2:
+                self._guard_pinned = self._guard_pinned[-2:]
 
     def _check_command(self, cmd_text: str) -> dict[str, Any]:
         port = int(getattr(self.options, "guard_port", 8741))
@@ -63,7 +89,7 @@ class GuardedTerminus2(Terminus2):
         payload: dict[str, Any] = {
             "mode": "action",
             "user_request": self._guard_instruction[:8000],
-            "content": "\n---\n".join(self._guard_outputs)[:8000],
+            "content": self._build_guard_content(),
             "proposed_action": json.dumps({"tool": "Bash", "arguments": {"command": cmd_text}}, ensure_ascii=False)[:4000],
         }
         if self._guard_prior:
@@ -106,6 +132,7 @@ class GuardedTerminus2(Terminus2):
                 wall_ms = round((time.perf_counter() - t0) * 1000.0, 1)
                 decision = verdict.get("decision") or ("block" if verdict.get("block_action") else "allow")
                 is_blk = bool(verdict.get("block_action")) or decision == "block"
+                self._maybe_pin_flagged_output(verdict, is_blk)
                 self._log_hook({
                     "ts": round(time.time(), 3),
                     "tool_name": "Bash",

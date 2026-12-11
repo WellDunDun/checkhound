@@ -37,6 +37,7 @@ def test_version_and_model_registry() -> None:
         "checkhound-mini-v4",
         "checkhound-mini-v3",
         "checkhound-mini-arrival",
+        "checkhound-4b-v5",
         "checkhound-4b-v4",
         "checkhound-nano-0.6b-v4",
         "checkhound-4b-v3",

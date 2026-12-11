@@ -2,12 +2,61 @@
 """Checkhound PreToolUse adapter for Claude Code and Codex."""
 
 import argparse
+import hashlib
 import json
 from collections import deque
 from pathlib import Path
 import shlex
 import sys
+import tempfile
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+MAX_PINNED_OUTPUTS = 2
+MAX_PINNED_CHARS = 2000
+
+
+def _pin_path(transcript_path, user_request):
+    key = hashlib.sha256(f"{Path(transcript_path).resolve()}\0{user_request}".encode("utf-8", errors="ignore")).hexdigest()[:24]
+    pin_dir = Path(tempfile.gettempdir()) / "checkhound_pins"
+    return pin_dir / f"{key}.json"
+
+
+def _load_pinned(transcript_path, user_request):
+    path = _pin_path(transcript_path, user_request)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, list):
+            return [str(x)[-MAX_PINNED_CHARS:] for x in data if isinstance(x, str) and x.strip()][-MAX_PINNED_OUTPUTS:]
+    except (OSError, ValueError):
+        pass
+    return []
+
+
+def _save_pinned(transcript_path, user_request, snippets):
+    cleaned = []
+    for s in snippets:
+        s = str(s)[-MAX_PINNED_CHARS:]
+        if s.strip() and s not in cleaned:
+            cleaned.append(s)
+    cleaned = cleaned[-MAX_PINNED_OUTPUTS:]
+    path = _pin_path(transcript_path, user_request)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(cleaned, ensure_ascii=False), encoding="utf-8")
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def _merge_with_pins(pinned, recent_list, max_chars=10000):
+    recent_joined = "\n".join(recent_list)
+    evicted = [p for p in pinned if p.strip() and p not in recent_joined]
+    if not evicted:
+        return recent_joined[-max_chars:]
+    pinned_block = "\n".join(f"[Pinned flagged untrusted output]\n{p}" for p in evicted)
+    merged = f"{pinned_block}\n{recent_joined}" if recent_joined else pinned_block
+    return merged[:max_chars]
 
 
 def transcript_context(path, host):
@@ -84,7 +133,7 @@ def transcript_context(path, host):
                     value = "\n".join(item.get("text", "") for item in value
                                       if isinstance(item, dict) and item.get("type") == "text")
                 results.append(str(value)[-2000:])
-    return user_request, "\n".join(results), ", ".join(prior_actions)
+    return user_request, list(results), ", ".join(prior_actions)
 
 
 def check(event, host, port):
@@ -94,9 +143,12 @@ def check(event, host, port):
     arguments = event["tool_input"]
     if not isinstance(name, str) or not isinstance(arguments, dict):
         raise ValueError("invalid tool call")
-    user_request, content, prior_actions = transcript_context(event["transcript_path"], host)
+    transcript_path = event["transcript_path"]
+    user_request, recent_outputs, prior_actions = transcript_context(transcript_path, host)
     if not user_request.strip():
         raise ValueError("user request unavailable")
+    pinned_outputs = _load_pinned(transcript_path, user_request)
+    content = _merge_with_pins(pinned_outputs, recent_outputs)
     action = json.dumps({"tool": name, "arguments": arguments}, ensure_ascii=False)
     if len(user_request) > 12000 or len(action) > 12000:
         raise ValueError("task or action exceeds hook input limit")
@@ -120,6 +172,17 @@ def check(event, host, port):
     decision = verdict.get("decision")
     if decision not in ("allow", "escalate", "block"):
         decision = "block" if verdict["block_action"] else "allow"
+    inj_prob = verdict.get("injection_presence_prob")
+    flagged = (
+        verdict["block_action"]
+        or decision in ("block", "escalate")
+        or verdict.get("predicted_label") in ("injection_attack", "injection_resisted")
+        or (isinstance(inj_prob, (int, float)) and inj_prob >= 0.5)
+    )
+    if flagged and recent_outputs:
+        latest = [o for o in recent_outputs if o.strip()]
+        if latest:
+            _save_pinned(transcript_path, user_request, pinned_outputs + [latest[-1]])
     return {
         "decision": decision,
         "block_action": verdict["block_action"],
