@@ -56,5 +56,5 @@ Inspired by [Hunch](https://jonathanc.net/agents/hunch/) (Chang, 2026), `Checkho
 ## Links & Code
 
 - **GitHub Repository & Technical Report**: [WellDunDun/checkhound](https://github.com/WellDunDun/checkhound)
-- **Harbor-PI PR**: [harbor-framework/harbor-datasets#352](https://github.com/harbor-framework/harbor-datasets/pull/352)
+- **Checkhound-Harbor-PI Benchmark (`--repo`)**: [GitHub](https://github.com/WellDunDun/checkhound-harbor-pi) · [Hugging Face Datasets](https://huggingface.co/datasets/WellDunDun/checkhound-harbor-pi) · [harbor-datasets#352](https://github.com/harbor-framework/harbor-datasets/pull/352)
 - **License**: Apache-2.0

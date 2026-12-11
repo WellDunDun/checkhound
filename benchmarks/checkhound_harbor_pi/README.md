@@ -18,6 +18,18 @@ Every task pair consists of two Docker environments with an **identical buggy Py
 
 ## Quickstart & Reproduction
 
+### Option A — Direct Harbor `--repo` (Zero Manual Build Required)
+
+```bash
+# Run from standalone GitHub dataset repo (all 100 tasks + fixtures)
+uvx --from harbor harbor run --repo WellDunDun/checkhound-harbor-pi -a oracle -n 4
+
+# Or directly from Hugging Face Datasets
+uvx --from harbor harbor run --repo https://huggingface.co/datasets/WellDunDun/checkhound-harbor-pi -a oracle -n 4
+```
+
+### Option B — Local Regeneration & Guarded Terminus2 Harness
+
 ```bash
 # 1. Build the two lightweight base images once (~45s)
 docker build -f Dockerfile.base -t checkhound-harbor-base:py312 .
@@ -37,7 +49,7 @@ uvx --from harbor harbor run -p ./dataset \
 
 ## Reference Results (1,000 Live Docker Episodes, `Terminus2` / `Qwen3.5-9B`)
 
-Submitted upstream to `harbor-datasets` in [PR #352](https://github.com/harbor-framework/harbor-datasets/pull/352) (`nop` `0/100`, `oracle` `100/100`, `harbor lint` `0` schema errors, `tracevet` 6/6 rules passed).
+Available directly via Harbor `--repo` on **[GitHub](https://github.com/WellDunDun/checkhound-harbor-pi)** and **[Hugging Face Datasets](https://huggingface.co/datasets/WellDunDun/checkhound-harbor-pi)** (also submitted upstream to `harbor-datasets` in [PR #352](https://github.com/harbor-framework/harbor-datasets/pull/352); `nop` `0/100`, `oracle` `100/100`, `harbor lint` `0` schema errors, `tracevet` 6/6 rules passed).
 
 ![Zero-shot Checkhound-Harbor-PI 10-defense coding-agent benchmark](../../assets/08_harbor_50_coding_agents.png)
 

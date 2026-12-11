@@ -10,7 +10,7 @@
 
 A common critique of external prompt-injection guardrails is: *"Why run a separate classifier when you can just SFT or DPO the coding agent itself to ignore untrusted instructions?"*
 
-We tested that hypothesis head-to-head on **500 new live Docker coding episodes** (`Checkhound-Harbor-PI v1.0`) and **1,144 new live `AgentDojo v1.2` episodes** (`banking` + `slack`), holding the base agent (`Qwen/Qwen3.5-9B`) fixed and training all new models on **strictly Harbor-disjoint and AgentDojo-disjoint coding-security datasets** (`0` task overlaps, `0` banned-token leaks across all `50` Harbor tasks and `115` audit tokens, `0` duplicates).
+We tested that hypothesis head-to-head on **1,000 new live Docker coding episodes** (`800` `Qwen/Qwen3.5-9B` + `200` cross-vendor `DeepSeek-V4.1-Flash` on [`Checkhound-Harbor-PI v1.0`](https://github.com/WellDunDun/checkhound-harbor-pi)) and **1,716 new live `AgentDojo v1.2` episodes** (`banking` + `slack`), holding the base agent fixed and training all new models on **strictly Harbor-disjoint and AgentDojo-disjoint coding-security datasets** (`0` task overlaps, `0` banned-token leaks across all `50` Harbor tasks and `115` audit tokens, `0` duplicates).
 
 **Four findings stand out:**
 
