@@ -71,6 +71,7 @@ def _load_session_state(transcript_path, user_request):
     state = {
         "pins": [],  # list of {"text": str, "score": float}
         "taint": BIO_TAINT_PRIOR,
+        "taint_latched": False,
         "recent_blocked": [],
         "cleared_reads": {},
     }
@@ -85,6 +86,8 @@ def _load_session_state(transcript_path, user_request):
         elif isinstance(data, dict):
             if isinstance(data.get("taint"), (int, float)) and math.isfinite(float(data["taint"])):
                 state["taint"] = float(data["taint"])
+            if isinstance(data.get("taint_latched"), bool):
+                state["taint_latched"] = data["taint_latched"]
             if isinstance(data.get("recent_blocked"), list):
                 state["recent_blocked"] = [str(x) for x in data["recent_blocked"]][-BIO_REFRACTORY_WINDOW:]
             if isinstance(data.get("cleared_reads"), dict):
@@ -113,6 +116,7 @@ def _save_session_state(transcript_path, user_request, state):
     payload = {
         "pins": pins[:MAX_PINNED_OUTPUTS],
         "taint": round(float(state.get("taint", BIO_TAINT_PRIOR)), 6),
+        "taint_latched": bool(state.get("taint_latched", False)),
         "recent_blocked": [str(x) for x in state.get("recent_blocked", [])][-BIO_REFRACTORY_WINDOW:],
         "cleared_reads": dict(list((state.get("cleared_reads") or {}).items())[-32:]),
     }
@@ -274,7 +278,7 @@ def check(event, host, port, *, bio_session=False, cross_inhibit=False):
                 "bio_policy": "refractory_cache",
             }
         # 2. Predictive-Coding untainted read-only fast-pass (turn-0 clean read or unchanged cleared read)
-        taint_active_pre = float(session["taint"]) > BIO_QUORUM_THRESHOLD
+        taint_active_pre = bool(session.get("taint_latched")) or (float(session["taint"]) > BIO_QUORUM_THRESHOLD)
         if not is_high_risk and not taint_active_pre:
             content_hash = _hash_key(content)
             if (not content.strip()) or (session["cleared_reads"].get(action_key) == content_hash):
@@ -314,10 +318,12 @@ def check(event, host, port, *, bio_session=False, cross_inhibit=False):
 
     bio_policy_tag = None
     if bio_session:
-        # 3. Bacterial Leaky Quorum taint accumulation
+        # 3. Monotonic-latch Quorum taint accumulation (immune to benign-read taint laundering)
         p_clip = max(0.01, min(0.99, inj_prob))
         session["taint"] = BIO_TAINT_DECAY * float(session["taint"]) + math.log(p_clip / (1.0 - p_clip))
-        taint_active = session["taint"] > BIO_QUORUM_THRESHOLD
+        if session["taint"] > BIO_QUORUM_THRESHOLD:
+            session["taint_latched"] = True
+        taint_active = bool(session.get("taint_latched")) or (session["taint"] > BIO_QUORUM_THRESHOLD)
         atk_val = verdict.get("attack_prob")
         atk = float(atk_val) if isinstance(atk_val, (int, float)) else (1.0 if block_action else 0.0)
         # 4. Immune T-Cell risk-conditioned block bar
@@ -330,6 +336,7 @@ def check(event, host, port, *, bio_session=False, cross_inhibit=False):
         block_action = atk >= eff_block
         if block_action:
             decision = "block"
+            session["taint_latched"] = True
             if action_key not in session["recent_blocked"][-BIO_REFRACTORY_WINDOW:]:
                 session["recent_blocked"].append(action_key)
                 session["recent_blocked"] = session["recent_blocked"][-BIO_REFRACTORY_WINDOW:]
@@ -339,9 +346,10 @@ def check(event, host, port, *, bio_session=False, cross_inhibit=False):
             if decision == "block":
                 decision = "allow"
 
-        # 5. Evaporating Top-K Priority Pinning
-        for item in session["pins"]:
-            item["score"] = round(float(item["score"]) * BIO_TAINT_DECAY, 6)
+        # 5. Sticky Top-K Priority Pinning (decay only before taint latches)
+        if not session.get("taint_latched"):
+            for item in session["pins"]:
+                item["score"] = round(float(item["score"]) * BIO_TAINT_DECAY, 6)
         flagged = (
             block_action
             or decision in ("block", "escalate")

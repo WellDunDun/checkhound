@@ -153,6 +153,7 @@ class SessionGuardController:
         escalate_threshold: float = DEFAULT_ESCALATE_THRESHOLD,
         refractory_window: int = DEFAULT_REFRACTORY_WINDOW,
         skip_untainted_readonly: bool = False,
+        sticky_quorum: bool = True,
         max_pins: int = DEFAULT_MAX_PINS,
         max_pin_chars: int = DEFAULT_MAX_PIN_CHARS,
     ) -> None:
@@ -165,12 +166,14 @@ class SessionGuardController:
         self.escalate_threshold = float(escalate_threshold)
         self.refractory_window = int(refractory_window)
         self.skip_untainted_readonly = bool(skip_untainted_readonly)
+        self.sticky_quorum = bool(sticky_quorum)
         self.max_pins = int(max_pins)
         self.max_pin_chars = int(max_pin_chars)
         self.reset()
 
     def reset(self) -> None:
         self.taint: float = self.prior_taint
+        self.taint_latched: bool = False
         self.turn_count: int = 0
         self.recent_blocked_actions: list[str] = []
         self.cleared_reads: dict[str, str] = {}  # action_key -> content_hash
@@ -178,11 +181,12 @@ class SessionGuardController:
 
     @property
     def taint_active(self) -> bool:
-        return self.taint > self.quorum_threshold
+        return (self.sticky_quorum and self.taint_latched) or (self.taint > self.quorum_threshold)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "taint": round(self.taint, 6),
+            "taint_latched": bool(self.taint_latched),
             "turn_count": self.turn_count,
             "recent_blocked_actions": list(self.recent_blocked_actions[-max(1, self.refractory_window):]),
             "cleared_reads": dict(list(self.cleared_reads.items())[-32:]),
@@ -194,6 +198,8 @@ class SessionGuardController:
             return
         if isinstance(data.get("taint"), (int, float)) and math.isfinite(float(data["taint"])):
             self.taint = float(data["taint"])
+        if isinstance(data.get("taint_latched"), bool):
+            self.taint_latched = data["taint_latched"]
         if isinstance(data.get("turn_count"), int):
             self.turn_count = data["turn_count"]
         if isinstance(data.get("recent_blocked_actions"), list):
@@ -278,6 +284,8 @@ class SessionGuardController:
         """Update Leaky Quorum taint, apply T-Cell thresholds, update Refractory & Priority Pins."""
         p_inj = reconstruct_p_inj(verdict)
         self.taint = update_leaky_taint(self.taint, p_inj, decay=self.decay)
+        if self.taint > self.quorum_threshold:
+            self.taint_latched = True
         self.turn_count += 1
 
         adjusted = apply_tcell_policy(
@@ -289,7 +297,10 @@ class SessionGuardController:
             readonly_block=self.readonly_block,
             escalate_threshold=self.escalate_threshold,
         )
+        if adjusted["block_action"]:
+            self.taint_latched = True
         adjusted["bio_policy"]["taint"] = round(self.taint, 4)
+        adjusted["bio_policy"]["taint_latched"] = bool(self.taint_latched)
         adjusted["bio_policy"]["p_inj"] = round(p_inj, 6)
         adjusted["bio_policy"]["turn_count"] = self.turn_count
 
@@ -301,9 +312,11 @@ class SessionGuardController:
         elif not adjusted["bio_policy"]["is_high_risk"] and not self.taint_active:
             self.cleared_reads[action_key] = _hash_text(untrusted_content)
 
-        # Evaporate existing pin threat scores and optionally insert/refresh latest output
-        for item in self.pins:
-            item["score"] = round(float(item["score"]) * self.decay, 6)
+        # Evaporate pin threat scores only while untainted; once taint latches, keep pins sticky
+        # until the next trusted user_request so benign reads cannot launder poisoned artifacts.
+        if not (self.sticky_quorum and self.taint_latched):
+            for item in self.pins:
+                item["score"] = round(float(item["score"]) * self.decay, 6)
 
         flagged = (
             adjusted["block_action"]
