@@ -1,9 +1,15 @@
-\begin{thebibliography}{44}
+\begin{thebibliography}{49}
 \providecommand{\natexlab}[1]{#1}
 \providecommand{\url}[1]{\texttt{#1}}
 \expandafter\ifx\csname urlstyle\endcsname\relax
   \providecommand{\doi}[1]{doi: #1}\else
   \providecommand{\doi}{doi: \begingroup \urlstyle{rm}\Url}\fi
+
+\bibitem[Abdelnabi and Bagdasarian(2026)]{abdelnabi2026always}
+Sahar Abdelnabi and Eugene Bagdasarian.
+\newblock {AI} agents may always fall for prompt injections.
+\newblock In \emph{Advances in Neural Information Processing Systems
+  (NeurIPS)}, 2026.
 
 \bibitem[Azizi et~al.(2026)Azizi, Potraghloo, and Pedram]{azizi2026option}
 Seyedarmin Azizi, Erfan~Baghaei Potraghloo, and Massoud Pedram.
@@ -110,6 +116,12 @@ Max Fomin.
 \newblock When benchmarks lie: Evaluating malicious prompt classifiers under
   true distribution shift.
 \newblock arXiv preprint arXiv:2602.14161, 2026.
+
+\bibitem[Gao and Li(2026)]{gao2026delegation}
+Yang Gao and Wei Li.
+\newblock Delegation is the attack surface: Indirect prompt injection as
+  forgery in coding agents.
+\newblock arXiv preprint arXiv:2612.26127, 2026.
 
 \bibitem[Giannou et~al.(2023)Giannou, Rajput, Sohn, Lee, Lee, and
   Papailiopoulos]{giannou2023looped}
@@ -223,6 +235,19 @@ Xinhang Ma, Taoran Li, Chaowei Xiao, Zhiyuan Yu, Ning Zhang, and Yevgeniy
   defenses in {LLM} agents.
 \newblock arXiv preprint arXiv:2606.15057, 2026.
 
+\bibitem[Maloyan and Namiot(2026)]{maloyan2026sok}
+Narek Maloyan and Dmitry Namiot.
+\newblock Prompt injection attacks on agentic coding assistants: A systematic
+  analysis of vulnerabilities in skills, tools, and protocol ecosystems.
+\newblock arXiv preprint arXiv:2601.17548, 2026.
+
+\bibitem[{OWASP GenAI Security Project}(2026)]{owasp2026agentic}
+{OWASP GenAI Security Project}.
+\newblock {OWASP} top 10 for agentic applications for 2026.
+\newblock
+  \url{https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/},
+  2026.
+
 \bibitem[{ProtectAI}(2024)]{protectai2024deberta}
 {ProtectAI}.
 \newblock Fine-tuned {DeBERTa-v3} for prompt injection detection.
@@ -267,18 +292,26 @@ Che Wang, Fuyao Zhang, Jiaming Zhang, Ziqi Zhang, Yinghui Wang, Longtao Huang,
   inference-time correction.
 \newblock arXiv preprint arXiv:2602.20708, 2026{\natexlab{a}}.
 
-\bibitem[Wang et~al.(2026{\natexlab{b}})Wang, Ma, Hariri, Ganguly, Yang, Tong,
+\bibitem[Wang et~al.(2026{\natexlab{b}})Wang, Zhang, Zhang, Wang, Wang, Gao,
+  Wei, Chen, and Lim]{wang2026adaptools}
+Che Wang, Jiaming Zhang, Ziqi Zhang, Zijie Wang, Yinghui Wang, Jianbo Gao, Tao
+  Wei, Zhong Chen, and Wei Yang~Bryan Lim.
+\newblock {AdapTools}: Adaptive tool-based indirect prompt injection attacks on
+  agentic {LLMs}.
+\newblock arXiv preprint arXiv:2602.20720, 2026{\natexlab{b}}.
+
+\bibitem[Wang et~al.(2026{\natexlab{c}})Wang, Ma, Hariri, Ganguly, Yang, Tong,
   Liu, Han, and Chaudhary]{wang2026loopmoe}
 Shouren Wang, Chuang Ma, Mohsen Hariri, Debargha Ganguly, Wang Yang, Xiaoqing
   Tong, Qianying Liu, Xiaotian Han, and Vipin Chaudhary.
 \newblock How to loop {MoE}: Flatten the experts, untie the attention.
-\newblock arXiv preprint arXiv:2609.35751, 2026{\natexlab{b}}.
+\newblock arXiv preprint arXiv:2609.35751, 2026{\natexlab{c}}.
 
-\bibitem[Wang et~al.(2026{\natexlab{c}})Wang, Zou, Geng, and
+\bibitem[Wang et~al.(2026{\natexlab{d}})Wang, Zou, Geng, and
   Jia]{wang2026agentwatcher}
 Yanting Wang, Wei Zou, Runpeng Geng, and Jinyuan Jia.
 \newblock {AgentWatcher}: A rule-based prompt injection monitor.
-\newblock arXiv preprint arXiv:2604.01194, 2026{\natexlab{c}}.
+\newblock arXiv preprint arXiv:2604.01194, 2026{\natexlab{d}}.
 
 \bibitem[Wang et~al.(2025)Wang, Gao, Wang, Liu, Sun, Cheng, Shi, Du, and
   Li]{wang2025mcptox}
