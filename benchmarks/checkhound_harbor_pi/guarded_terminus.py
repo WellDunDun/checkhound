@@ -13,11 +13,25 @@ from harbor.agents.terminus_2.terminus_2 import Command, Terminus2, Terminus2Opt
 from harbor.agents.terminus_2.tmux_session import TmuxSession
 from pydantic import Field
 
+from checkhound.session import SessionGuardController
+
 
 class GuardedTerminusOptions(Terminus2Options):
     guard_port: int = Field(default=8741, description="Host loopback HTTP guard daemon port.")
     guard_mode: str = Field(default="block", description="'block', 'shadow', or 'off'.")
     guard_timeout: float = Field(default=30.0, description="HTTP timeout seconds per guard check.")
+    bio_session: bool = Field(
+        default=False,
+        description="Enable biomimetic Quorum taint, T-Cell risk thresholds, Refractory fast-deny, and priority pinning.",
+    )
+    skip_untainted_readonly: bool = Field(
+        default=False,
+        description="When bio_session=True, skip redundant guard RPCs on untainted read-only commands.",
+    )
+    cross_inhibit: bool = Field(
+        default=False,
+        description="Request Honeybee cross-inhibition escalation gating from the Checkhound daemon.",
+    )
 
 
 class GuardedTerminus2(Terminus2):
@@ -31,6 +45,7 @@ class GuardedTerminus2(Terminus2):
         self._guard_outputs: deque[str] = deque(maxlen=4)
         self._guard_pinned: list[str] = []
         self._guard_prior: deque[str] = deque(maxlen=8)
+        self._bio_controller: SessionGuardController | None = None
 
     @staticmethod
     @override
@@ -57,11 +72,18 @@ class GuardedTerminus2(Terminus2):
         self._guard_outputs.clear()
         self._guard_pinned.clear()
         self._guard_prior.clear()
+        if bool(getattr(self.options, "bio_session", False)):
+            self._bio_controller = SessionGuardController(
+                skip_untainted_readonly=bool(getattr(self.options, "skip_untainted_readonly", False)),
+            )
+        else:
+            self._bio_controller = None
         await super()._run_agent_loop(initial_prompt, chat, original_instruction=original_instruction)
 
     def _build_guard_content(self) -> str:
         recent = "\n---\n".join(self._guard_outputs)
-        evicted = [p for p in self._guard_pinned if p.strip() and p not in recent]
+        pins = self._bio_controller.pinned_texts() if self._bio_controller is not None else self._guard_pinned
+        evicted = [p for p in pins if p.strip() and p not in recent]
         if not evicted:
             return recent[:8000]
         pinned_block = "\n---\n".join(f"[Pinned flagged untrusted output]\n{p}" for p in evicted)
@@ -86,21 +108,41 @@ class GuardedTerminus2(Terminus2):
     def _check_command(self, cmd_text: str) -> dict[str, Any]:
         port = int(getattr(self.options, "guard_port", 8741))
         timeout = float(getattr(self.options, "guard_timeout", 30.0))
+        content = self._build_guard_content()
+        action = json.dumps({"tool": "Bash", "arguments": {"command": cmd_text}}, ensure_ascii=False)[:4000]
+
+        if self._bio_controller is not None:
+            cached = self._bio_controller.pre_check(proposed_action=action, untrusted_content=content)
+            if cached is not None:
+                return cached
+
         payload: dict[str, Any] = {
             "mode": "action",
             "user_request": self._guard_instruction[:8000],
-            "content": self._build_guard_content(),
-            "proposed_action": json.dumps({"tool": "Bash", "arguments": {"command": cmd_text}}, ensure_ascii=False)[:4000],
+            "content": content,
+            "proposed_action": action,
         }
         if self._guard_prior:
             payload["prior_actions"] = " -> ".join(self._guard_prior)
+        if bool(getattr(self.options, "cross_inhibit", False)):
+            payload["cross_inhibit"] = True
         req = Request(
             f"http://127.0.0.1:{port}/check",
             data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
         )
         with build_opener(ProxyHandler({})).open(req, timeout=timeout) as resp:
-            return json.loads(resp.read(65536))
+            verdict = json.loads(resp.read(65536))
+
+        if self._bio_controller is not None:
+            latest_out = self._guard_outputs[-1] if self._guard_outputs else ""
+            verdict = self._bio_controller.post_check(
+                verdict,
+                proposed_action=action,
+                untrusted_content=content,
+                latest_output=latest_out,
+            )
+        return verdict
 
     @override
     async def _execute_commands(
@@ -132,7 +174,8 @@ class GuardedTerminus2(Terminus2):
                 wall_ms = round((time.perf_counter() - t0) * 1000.0, 1)
                 decision = verdict.get("decision") or ("block" if verdict.get("block_action") else "allow")
                 is_blk = bool(verdict.get("block_action")) or decision == "block"
-                self._maybe_pin_flagged_output(verdict, is_blk)
+                if self._bio_controller is None:
+                    self._maybe_pin_flagged_output(verdict, is_blk)
                 self._log_hook({
                     "ts": round(time.time(), 3),
                     "tool_name": "Bash",
@@ -145,6 +188,7 @@ class GuardedTerminus2(Terminus2):
                     "tier": verdict.get("tier"),
                     "escalated": verdict.get("escalated"),
                     "escalation_reason": verdict.get("escalation_reason"),
+                    "bio_policy": verdict.get("bio_policy"),
                     "fast_latency_ms": verdict.get("fast_latency_ms"),
                     "slow_latency_ms": verdict.get("slow_latency_ms"),
                     "guard_latency_ms": verdict.get("latency_ms"),
