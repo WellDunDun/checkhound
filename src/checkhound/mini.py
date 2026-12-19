@@ -633,6 +633,7 @@ class FactoredMiniGuard:
         escalate_threshold: float | None = None,
         min_confidence: float | None = None,
         temperature: float = 1.0,
+        cross_inhibit: bool = False,
     ) -> dict[str, Any]:
         """Score a single text or multimodal screenshot case."""
         t0 = time.perf_counter()
@@ -701,6 +702,8 @@ class FactoredMiniGuard:
             min_confidence=min_confidence,
             arrival_threshold=arrival_threshold,
             temperature=temperature,
+            cross_inhibit=cross_inhibit,
+            step1_p_yes=step1_p_yes,
         )
         out: dict[str, Any] = {
             "variant": self.variant,

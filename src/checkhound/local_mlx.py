@@ -654,6 +654,7 @@ class LocalMLXPromptInjectionGuard:
         escalate_threshold: float | None = None,
         min_confidence: float | None = None,
         temperature: float = 1.0,
+        cross_inhibit: bool = False,
     ) -> dict:
         state_mode = "webmcp_browser_action" if (image_path and mode == "action") else mode
         content = untrusted_content or ("[See attached browser page screenshot]" if image_path else "")
@@ -678,6 +679,7 @@ class LocalMLXPromptInjectionGuard:
             raw_probs = p_canon
 
         th = arrival_threshold if arrival_threshold is not None else MODEL_SPECS[self.model_key]["default_arrival_threshold"]
+        step1_p_yes = meta_c.get("step1_p_yes") if isinstance(meta_c, dict) else None
         decision_fields = build_decision_fields(
             raw_probs,
             mode=mode,
@@ -686,6 +688,8 @@ class LocalMLXPromptInjectionGuard:
             min_confidence=min_confidence,
             arrival_threshold=th,
             temperature=1.0,  # Already applied directly on logits above.
+            cross_inhibit=cross_inhibit,
+            step1_p_yes=float(step1_p_yes) if isinstance(step1_p_yes, (int, float)) else None,
         )
         decision_fields["temperature"] = round(float(temperature), 4)
         out: dict[str, object] = {

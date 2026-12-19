@@ -97,6 +97,7 @@ class LocalServerGuard:
         escalate_threshold=None,
         min_confidence=None,
         temperature=1.0,
+        cross_inhibit=False,
     ):
         if image_path:
             raise ValueError("Local inference-server adapters support text only")
@@ -125,6 +126,8 @@ class LocalServerGuard:
             min_confidence=min_confidence,
             arrival_threshold=threshold,
             temperature=1.0,  # Already applied on Step-2 logprobs above.
+            cross_inhibit=cross_inhibit,
+            step1_p_yes=first.get("step1_p_yes"),
         )
         decision_fields["temperature"] = round(float(temperature), 4)
         return {

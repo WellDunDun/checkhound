@@ -178,6 +178,7 @@ def _text_or_local_guard(args: argparse.Namespace, *, multimodal: bool = False):
             escalate_threshold=args.escalate_threshold if args.escalate_threshold is not None else 0.10,
             min_confidence=args.min_confidence if args.min_confidence is not None else 0.97,
             risk_route=bool(getattr(args, "risk_route", False)),
+            cross_inhibit=bool(getattr(args, "cross_inhibit", False)),
             fast_lock=mlx_lock,
             slow_lock=mlx_lock if args.escalate_backend == "local" else None,
         )
@@ -213,6 +214,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
         min_confidence=args.min_confidence,
         temperature=args.temperature,
     )
+    if getattr(args, "cross_inhibit", False):
+        common["cross_inhibit"] = True
     if args.backend != "hosted":
         guard = _text_or_local_guard(args, multimodal=bool(args.image))
         res = guard.score(**common, arrival_threshold=args.threshold)
@@ -385,6 +388,7 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                 escalate_th = req.get("escalate_threshold", args.escalate_threshold)
                 min_conf = req.get("min_confidence", args.min_confidence)
                 temp = float(req.get("temperature", args.temperature))
+                cross_inh = bool(req.get("cross_inhibit", getattr(args, "cross_inhibit", False)))
                 extra_kwargs: dict[str, Any] = {}
                 if prior_actions:
                     extra_kwargs["prior_actions"] = prior_actions
@@ -396,6 +400,8 @@ def _cmd_serve(args: argparse.Namespace) -> int:
                     extra_kwargs["min_confidence"] = float(min_conf)
                 if temp != 1.0:
                     extra_kwargs["temperature"] = temp
+                if cross_inh:
+                    extra_kwargs["cross_inhibit"] = True
                 if guard_local is not None:
                     if isinstance(guard_local, CascadeGuard):
                         res = guard_local.score(
@@ -506,6 +512,7 @@ def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
     sp.add_argument("--escalate-threshold", type=float, default=None, help="Optional attack/injection probability floor for 'escalate' routing")
     sp.add_argument("--min-confidence", type=float, default=None, help="Minimum calibrated top-1 confidence before routing to 'escalate'")
     sp.add_argument("--temperature", type=float, default=1.0, help="Post-hoc softmax temperature for probability calibration (default: 1.0)")
+    sp.add_argument("--cross-inhibit", action="store_true", help="Enable Honeybee cross-inhibition escalation gating (suppresses clean_safe vs injection_resisted escalations when attack_prob < 0.08)")
 
 
 def build_parser() -> argparse.ArgumentParser:

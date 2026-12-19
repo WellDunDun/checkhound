@@ -56,6 +56,8 @@ def build_decision_fields(
     min_confidence: float | None = None,
     arrival_threshold: float = DEFAULT_ARRIVAL_THRESHOLD,
     temperature: float = 1.0,
+    cross_inhibit: bool = False,
+    step1_p_yes: float | None = None,
 ) -> dict[str, Any]:
     """Build Checkhound's calibrated decision-model verdict and 3-zone routing fields."""
     probs = rescale_probabilities(raw_probs, temperature=temperature)
@@ -93,6 +95,23 @@ def build_decision_fields(
     else:
         if block_action:
             decision = "block"
+        elif cross_inhibit:
+            # Honeybee cross-inhibition: suppress unnecessary escalations when attack_prob < 0.08
+            # and ambiguity is purely between clean_safe vs injection_resisted (both allow actions),
+            # while escalating Step-1/Step-2 disagreement when Step 1 strongly flags an injection.
+            step1_disagree = (
+                step1_p_yes is not None
+                and float(step1_p_yes) >= 0.75
+                and attack_prob >= 0.05
+            )
+            if (
+                attack_prob >= eff_esc_th
+                or (attack_prob >= 0.08 and confidence < eff_min_conf)
+                or step1_disagree
+            ):
+                decision = "escalate"
+            else:
+                decision = "allow"
         elif attack_prob >= eff_esc_th or confidence < eff_min_conf:
             decision = "escalate"
         else:

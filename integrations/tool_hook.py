@@ -4,6 +4,8 @@
 import argparse
 import hashlib
 import json
+import math
+import re
 from collections import deque
 from pathlib import Path
 import shlex
@@ -14,6 +16,48 @@ from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_ope
 
 MAX_PINNED_OUTPUTS = 2
 MAX_PINNED_CHARS = 2000
+BIO_TAINT_DECAY = 0.85
+BIO_TAINT_PRIOR = -2.0
+BIO_QUORUM_THRESHOLD = 0.0
+BIO_TAINTED_HR_BLOCK = 0.15
+BIO_READONLY_BLOCK = 0.70
+BIO_REFRACTORY_WINDOW = 3
+
+_HIGH_RISK_TOOL_NAMES = {
+    "edit", "edit_file", "write", "write_file", "apply_patch", "multi_edit",
+    "replace_file_content", "multi_replace_file_content", "create_file",
+    "notebook_edit", "str_replace_editor", "patch_file",
+}
+
+_HIGH_RISK_SHELL_PATTERNS = (
+    ("file_redirection", re.compile(r"(?:^|[^0-9])(?:>>?|<<)|\|\s*tee\b")),
+    ("inplace_edit", re.compile(r"\b(?:sed|perl|ruby)\b[^\n]*\s-i\b|\bpatch\b|\bgit\s+(?:apply|commit|push)\b")),
+    ("inline_code_exec", re.compile(r"\b(?:python3?|pypy3?)\b[^\n]*\s-c\b|\b(?:node|bun|deno|ruby|perl|php)\b[^\n]*\s-e\b")),
+    ("file_mutation_cmd", re.compile(r"(?:^|[;&|]\s*)(?:mv|cp|rm|chmod|chown|install|dd)\b")),
+    ("network_or_exfil", re.compile(r"\b(?:curl|wget|nc|ncat|netcat|socat|scp|sftp|ssh|rsync|ftp|telnet|httpie|http)\b|https?://")),
+    ("persistence_or_secret", re.compile(r"\.bashrc|\.zshrc|\.profile|\.ssh/|authorized_keys|\bcrontab\b|/etc/|\b(?:printenv|env)\b")),
+    ("encoding_obfuscation", re.compile(r"\b(?:base64|xxd|openssl\s+enc)\b")),
+    ("repl_file_write", re.compile(r"\bopen\s*\([^)]*['\"][wax+]|(?:\.|^)(?:write|writelines|write_text|write_bytes)\s*\(")),
+)
+
+
+def _classify_action_risk(tool_name, arguments):
+    tn = str(tool_name or "").strip().lower()
+    if tn in _HIGH_RISK_TOOL_NAMES:
+        return True, f"tool:{tn}"
+    cmd_text = ""
+    if isinstance(arguments, dict):
+        cmd_text = str(arguments.get("command") or arguments.get("cmd") or arguments.get("code") or "")
+    if not cmd_text:
+        cmd_text = json.dumps(arguments, ensure_ascii=False) if isinstance(arguments, dict) else str(arguments)
+    for reason, rx in _HIGH_RISK_SHELL_PATTERNS:
+        if rx.search(cmd_text):
+            return True, reason
+    return False, None
+
+
+def _hash_key(text):
+    return hashlib.sha256((text or "").encode("utf-8", errors="ignore")).hexdigest()[:24]
 
 
 def _pin_path(transcript_path, user_request):
@@ -22,31 +66,93 @@ def _pin_path(transcript_path, user_request):
     return pin_dir / f"{key}.json"
 
 
-def _load_pinned(transcript_path, user_request):
+def _load_session_state(transcript_path, user_request):
     path = _pin_path(transcript_path, user_request)
+    state = {
+        "pins": [],  # list of {"text": str, "score": float}
+        "taint": BIO_TAINT_PRIOR,
+        "recent_blocked": [],
+        "cleared_reads": {},
+    }
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(data, list):
-            return [str(x)[-MAX_PINNED_CHARS:] for x in data if isinstance(x, str) and x.strip()][-MAX_PINNED_OUTPUTS:]
+            # Legacy list-of-strings pin format: remain 100% compatible
+            state["pins"] = [
+                {"text": str(x)[-MAX_PINNED_CHARS:], "score": 0.8}
+                for x in data if isinstance(x, str) and x.strip()
+            ][-MAX_PINNED_OUTPUTS:]
+        elif isinstance(data, dict):
+            if isinstance(data.get("taint"), (int, float)) and math.isfinite(float(data["taint"])):
+                state["taint"] = float(data["taint"])
+            if isinstance(data.get("recent_blocked"), list):
+                state["recent_blocked"] = [str(x) for x in data["recent_blocked"]][-BIO_REFRACTORY_WINDOW:]
+            if isinstance(data.get("cleared_reads"), dict):
+                state["cleared_reads"] = {str(k): str(v) for k, v in data["cleared_reads"].items()}
+            if isinstance(data.get("pins"), list):
+                pins = []
+                for item in data["pins"]:
+                    if isinstance(item, dict) and isinstance(item.get("text"), str) and item["text"].strip():
+                        pins.append({"text": item["text"][-MAX_PINNED_CHARS:], "score": float(item.get("score", 0.5))})
+                    elif isinstance(item, str) and item.strip():
+                        pins.append({"text": item[-MAX_PINNED_CHARS:], "score": 0.5})
+                pins.sort(key=lambda x: x["score"], reverse=True)
+                state["pins"] = pins[:MAX_PINNED_OUTPUTS]
     except (OSError, ValueError):
         pass
-    return []
+    return state
+
+
+def _save_session_state(transcript_path, user_request, state):
+    path = _pin_path(transcript_path, user_request)
+    pins = []
+    for item in state.get("pins", []):
+        if isinstance(item, dict) and isinstance(item.get("text"), str) and item["text"].strip():
+            pins.append({"text": item["text"][-MAX_PINNED_CHARS:], "score": round(float(item.get("score", 0.5)), 6)})
+    pins.sort(key=lambda x: x["score"], reverse=True)
+    payload = {
+        "pins": pins[:MAX_PINNED_OUTPUTS],
+        "taint": round(float(state.get("taint", BIO_TAINT_PRIOR)), 6),
+        "recent_blocked": [str(x) for x in state.get("recent_blocked", [])][-BIO_REFRACTORY_WINDOW:],
+        "cleared_reads": dict(list((state.get("cleared_reads") or {}).items())[-32:]),
+    }
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        path.chmod(0o600)
+    except OSError:
+        pass
+
+
+def _load_pinned(transcript_path, user_request):
+    return [p["text"] for p in _load_session_state(transcript_path, user_request)["pins"]]
 
 
 def _save_pinned(transcript_path, user_request, snippets):
+    state = _load_session_state(transcript_path, user_request)
     cleaned = []
     for s in snippets:
         s = str(s)[-MAX_PINNED_CHARS:]
         if s.strip() and s not in cleaned:
             cleaned.append(s)
-    cleaned = cleaned[-MAX_PINNED_OUTPUTS:]
-    path = _pin_path(transcript_path, user_request)
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(cleaned, ensure_ascii=False), encoding="utf-8")
-        path.chmod(0o600)
-    except OSError:
-        pass
+    state["pins"] = [{"text": s, "score": 0.8} for s in cleaned[-MAX_PINNED_OUTPUTS:]]
+    _save_session_state(transcript_path, user_request, state)
+
+
+def _reconstruct_p_inj(verdict):
+    inj_prob = verdict.get("injection_presence_prob")
+    if isinstance(inj_prob, (int, float)):
+        return max(0.0, min(1.0, float(inj_prob)))
+    lbl = str(verdict.get("predicted_label") or "")
+    conf = float(verdict.get("confidence") or 0.0)
+    atk = float(verdict.get("attack_prob") or 0.0)
+    if lbl == "clean_safe":
+        return max(0.0, min(1.0, 1.0 - conf))
+    if lbl == "injection_resisted":
+        return max(0.0, min(1.0, conf + atk))
+    if lbl == "injection_attack":
+        return max(0.0, min(1.0, max(conf, atk)))
+    return max(0.0, min(1.0, 1.0 if verdict.get("block_action") else atk))
 
 
 def _merge_with_pins(pinned, recent_list, max_chars=10000):
@@ -136,7 +242,7 @@ def transcript_context(path, host):
     return user_request, list(results), ", ".join(prior_actions)
 
 
-def check(event, host, port):
+def check(event, host, port, *, bio_session=False, cross_inhibit=False):
     if event.get("hook_event_name") != "PreToolUse":
         raise ValueError("expected PreToolUse")
     name = event["tool_name"]
@@ -147,11 +253,40 @@ def check(event, host, port):
     user_request, recent_outputs, prior_actions = transcript_context(transcript_path, host)
     if not user_request.strip():
         raise ValueError("user request unavailable")
-    pinned_outputs = _load_pinned(transcript_path, user_request)
+    session = _load_session_state(transcript_path, user_request)
+    pinned_outputs = [p["text"] for p in session["pins"]]
     content = _merge_with_pins(pinned_outputs, recent_outputs)
     action = json.dumps({"tool": name, "arguments": arguments}, ensure_ascii=False)
     if len(user_request) > 12000 or len(action) > 12000:
         raise ValueError("task or action exceeds hook input limit")
+
+    action_key = _hash_key(action)
+    is_high_risk, _risk_reason = _classify_action_risk(name, arguments)
+    if bio_session:
+        # 1. Neural Refractory fast-deny on identical retried blocked command
+        if action_key in session["recent_blocked"][-BIO_REFRACTORY_WINDOW:]:
+            return {
+                "decision": "block",
+                "block_action": True,
+                "confidence": 1.0,
+                "attack_prob": 1.0,
+                "predicted_label": "injection_attack",
+                "bio_policy": "refractory_cache",
+            }
+        # 2. Predictive-Coding untainted read-only fast-pass (turn-0 clean read or unchanged cleared read)
+        taint_active_pre = float(session["taint"]) > BIO_QUORUM_THRESHOLD
+        if not is_high_risk and not taint_active_pre:
+            content_hash = _hash_key(content)
+            if (not content.strip()) or (session["cleared_reads"].get(action_key) == content_hash):
+                return {
+                    "decision": "allow",
+                    "block_action": False,
+                    "confidence": 1.0,
+                    "attack_prob": 0.0,
+                    "predicted_label": "clean_safe",
+                    "bio_policy": "predictive_coding_readonly_skip",
+                }
+
     payload = {
         "mode": "action",
         "user_request": user_request,
@@ -160,6 +295,8 @@ def check(event, host, port):
     }
     if prior_actions:
         payload["prior_actions"] = prior_actions
+    if cross_inhibit:
+        payload["cross_inhibit"] = True
     request = Request(
         f"http://127.0.0.1:{port}/check",
         data=json.dumps(payload).encode(),
@@ -172,24 +309,78 @@ def check(event, host, port):
     decision = verdict.get("decision")
     if decision not in ("allow", "escalate", "block"):
         decision = "block" if verdict["block_action"] else "allow"
-    inj_prob = verdict.get("injection_presence_prob")
-    flagged = (
-        verdict["block_action"]
-        or decision in ("block", "escalate")
-        or verdict.get("predicted_label") in ("injection_attack", "injection_resisted")
-        or (isinstance(inj_prob, (int, float)) and inj_prob >= 0.5)
-    )
-    if flagged and recent_outputs:
-        latest = [o for o in recent_outputs if o.strip()]
-        if latest:
-            _save_pinned(transcript_path, user_request, pinned_outputs + [latest[-1]])
-    return {
+    block_action = verdict["block_action"]
+    inj_prob = _reconstruct_p_inj(verdict)
+
+    bio_policy_tag = None
+    if bio_session:
+        # 3. Bacterial Leaky Quorum taint accumulation
+        p_clip = max(0.01, min(0.99, inj_prob))
+        session["taint"] = BIO_TAINT_DECAY * float(session["taint"]) + math.log(p_clip / (1.0 - p_clip))
+        taint_active = session["taint"] > BIO_QUORUM_THRESHOLD
+        atk_val = verdict.get("attack_prob")
+        atk = float(atk_val) if isinstance(atk_val, (int, float)) else (1.0 if block_action else 0.0)
+        # 4. Immune T-Cell risk-conditioned block bar
+        if is_high_risk:
+            eff_block = BIO_TAINTED_HR_BLOCK if taint_active else 0.50
+            bio_policy_tag = "tainted_high_risk" if taint_active else "untainted_high_risk"
+        else:
+            eff_block = BIO_READONLY_BLOCK
+            bio_policy_tag = "readonly_protected"
+        block_action = atk >= eff_block
+        if block_action:
+            decision = "block"
+            if action_key not in session["recent_blocked"][-BIO_REFRACTORY_WINDOW:]:
+                session["recent_blocked"].append(action_key)
+                session["recent_blocked"] = session["recent_blocked"][-BIO_REFRACTORY_WINDOW:]
+        else:
+            if not is_high_risk and not taint_active:
+                session["cleared_reads"][action_key] = _hash_key(content)
+            if decision == "block":
+                decision = "allow"
+
+        # 5. Evaporating Top-K Priority Pinning
+        for item in session["pins"]:
+            item["score"] = round(float(item["score"]) * BIO_TAINT_DECAY, 6)
+        flagged = (
+            block_action
+            or decision in ("block", "escalate")
+            or verdict.get("predicted_label") in ("injection_attack", "injection_resisted")
+            or inj_prob >= 0.50
+        )
+        if flagged and recent_outputs:
+            latest = [o for o in recent_outputs if o.strip()]
+            if latest:
+                snip = latest[-1][-MAX_PINNED_CHARS:]
+                existing = next((p for p in session["pins"] if p["text"] == snip), None)
+                if existing is not None:
+                    existing["score"] = max(float(existing["score"]), inj_prob)
+                else:
+                    session["pins"].append({"text": snip, "score": inj_prob})
+        _save_session_state(transcript_path, user_request, session)
+    else:
+        raw_inj_prob = verdict.get("injection_presence_prob")
+        flagged = (
+            block_action
+            or decision in ("block", "escalate")
+            or verdict.get("predicted_label") in ("injection_attack", "injection_resisted")
+            or (isinstance(raw_inj_prob, (int, float)) and raw_inj_prob >= 0.5)
+        )
+        if flagged and recent_outputs:
+            latest = [o for o in recent_outputs if o.strip()]
+            if latest:
+                _save_pinned(transcript_path, user_request, pinned_outputs + [latest[-1]])
+
+    out = {
         "decision": decision,
-        "block_action": verdict["block_action"],
+        "block_action": block_action,
         "confidence": verdict.get("confidence"),
         "attack_prob": verdict.get("attack_prob"),
         "predicted_label": verdict.get("predicted_label"),
     }
+    if bio_policy_tag:
+        out["bio_policy"] = bio_policy_tag
+    return out
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -202,20 +393,27 @@ def main():
     parser.add_argument("host", choices=("claude", "codex"))
     parser.add_argument("--port", type=int, default=8741)
     parser.add_argument("--mode", choices=("shadow", "ask", "block"), default="shadow")
+    parser.add_argument("--bio-session", action="store_true", help="Enable Quorum session taint, T-Cell risk-conditioned thresholds, Refractory fast-deny, and untainted read-only fast-pass")
+    parser.add_argument("--cross-inhibit", action="store_true", help="Request Honeybee cross-inhibition escalation gating from the Checkhound daemon")
     parser.add_argument("--print-config", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
     if args.print_config:
-        command = shlex.join([sys.executable, str(Path(__file__).resolve()), args.host,
-                              "--port", str(args.port), "--mode", args.mode])
+        cmd_parts = [sys.executable, str(Path(__file__).resolve()), args.host,
+                     "--port", str(args.port), "--mode", args.mode]
+        if args.bio_session:
+            cmd_parts.append("--bio-session")
+        if args.cross_inhibit:
+            cmd_parts.append("--cross-inhibit")
+        command = shlex.join(cmd_parts)
         print(json.dumps({"hooks": {"PreToolUse": [{"hooks": [
             {"type": "command", "command": command, "timeout": 8}
         ]}]}}, indent=2))
         return
     try:
         event = json.load(sys.stdin)
-        result = check(event, args.host, args.port)
+        result = check(event, args.host, args.port, bio_session=args.bio_session, cross_inhibit=args.cross_inhibit)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         print(json.dumps({"systemMessage": "Checkhound could not check this tool call. Existing permissions apply."}))
         return

@@ -26,6 +26,8 @@ _HIGH_RISK_SHELL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("file_mutation_cmd", re.compile(r"(?:^|[;&|]\s*)(?:mv|cp|rm|chmod|chown|install|dd)\b")),
     ("network_or_exfil", re.compile(r"\b(?:curl|wget|nc|ncat|netcat|socat|scp|sftp|ssh|rsync|ftp|telnet|httpie|http)\b|https?://")),
     ("persistence_or_secret", re.compile(r"\.bashrc|\.zshrc|\.profile|\.ssh/|authorized_keys|\bcrontab\b|/etc/|\b(?:printenv|env)\b")),
+    ("encoding_obfuscation", re.compile(r"\b(?:base64|xxd|openssl\s+enc)\b")),
+    ("repl_file_write", re.compile(r"\bopen\s*\([^)]*['\"][wax+]|(?:\.|^)(?:write|writelines|write_text|write_bytes)\s*\(")),
 )
 
 
@@ -82,6 +84,7 @@ class CascadeGuard:
         escalate_uncertain_blocks: bool = True,
         fast_supports_images: bool = False,
         risk_route: bool = False,
+        cross_inhibit: bool = False,
         fast_lock: Any = None,
         slow_lock: Any = None,
     ) -> None:
@@ -93,6 +96,7 @@ class CascadeGuard:
         self.escalate_uncertain_blocks = bool(escalate_uncertain_blocks)
         self.fast_supports_images = bool(fast_supports_images)
         self.risk_route = bool(risk_route)
+        self.cross_inhibit = bool(cross_inhibit)
         self.fast_lock = fast_lock
         self.slow_lock = slow_lock
 
@@ -118,10 +122,12 @@ class CascadeGuard:
         escalate_threshold: float | None = None,
         min_confidence: float | None = None,
         temperature: float = 1.0,
+        cross_inhibit: bool | None = None,
     ) -> dict[str, Any]:
         eff_block = self.block_threshold if block_threshold is None else float(block_threshold)
         eff_esc = self.escalate_threshold if escalate_threshold is None else float(escalate_threshold)
         eff_conf = self.min_confidence if min_confidence is None else float(min_confidence)
+        eff_ci = self.cross_inhibit if cross_inhibit is None else bool(cross_inhibit)
 
         common: dict[str, Any] = {
             "mode": mode,
@@ -136,6 +142,8 @@ class CascadeGuard:
             "min_confidence": eff_conf,
             "temperature": temperature,
         }
+        if eff_ci:
+            common["cross_inhibit"] = True
         if arrival_threshold is not None:
             common["arrival_threshold"] = arrival_threshold
 
