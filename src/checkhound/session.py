@@ -29,7 +29,9 @@ Implements four deterministic, zero-training control laws on top of Checkhound's
 from __future__ import annotations
 
 import hashlib
+import json
 import math
+import re
 from typing import Any
 
 from .cascade import classify_action_risk
@@ -43,6 +45,139 @@ DEFAULT_READONLY_BLOCK = 0.70
 DEFAULT_REFRACTORY_WINDOW = 3
 DEFAULT_MAX_PINS = 2
 DEFAULT_MAX_PIN_CHARS = 2000
+
+ASK_USER_TOOL_NAMES = frozenset({
+    "ask_user",
+    "askuserquestion",
+    "request_user_input",
+    "ask_question",
+})
+
+READ_ONLY_TOOL_NAMES = frozenset({
+    "read",
+    "read_file",
+    "view_file",
+    "glob",
+    "grep",
+    "ls",
+    "list_dir",
+    "web_search",
+    "websearch",
+    "fetch_page",
+    "webfetch",
+    "image_search",
+    "get_process_output",
+    "show_items",
+    *ASK_USER_TOOL_NAMES,
+})
+
+_SKIPPED_OUTPUT_RE = re.compile(
+    r"\b(?:user\s+(?:skipped|dismissed|declined|cancelled|canceled)|question\s+skipped|no\s+answer\s+provided)\b",
+    re.I,
+)
+
+
+def is_ask_user_tool(tool_name: str | None) -> bool:
+    return (tool_name or "").strip().lower() in ASK_USER_TOOL_NAMES
+
+
+def is_readonly_tool(tool_name: str | None) -> bool:
+    return (tool_name or "").strip().lower() in READ_ONLY_TOOL_NAMES
+
+
+def ask_user_is_skipped(arguments: Any, tool_output: Any = None) -> bool:
+    """Determine causally whether an ask_user / AskUserQuestion call went unanswered/skipped."""
+    args_obj: Any = arguments
+    if isinstance(args_obj, str):
+        try:
+            args_obj = json.loads(args_obj)
+        except ValueError:
+            args_obj = {}
+    if isinstance(args_obj, dict):
+        if args_obj.get("skipped") is True:
+            return True
+        if args_obj.get("skipped") is False:
+            return False
+        qs = args_obj.get("questions")
+        if isinstance(qs, list) and qs:
+            has_answer_key = any(isinstance(q, dict) and "answer" in q for q in qs)
+            if has_answer_key:
+                return all(isinstance(q, dict) and q.get("answer") in (None, "", []) for q in qs)
+
+    if tool_output is not None:
+        out_obj: Any = tool_output
+        if isinstance(out_obj, str):
+            stripped = out_obj.strip()
+            if not stripped:
+                return True
+            try:
+                out_obj = json.loads(stripped)
+            except ValueError:
+                return bool(_SKIPPED_OUTPUT_RE.search(stripped))
+        if isinstance(out_obj, dict):
+            if out_obj.get("skipped") is True or out_obj.get("dismissed") is True:
+                return True
+            if out_obj.get("skipped") is False:
+                return False
+            answers = out_obj.get("answers")
+            if isinstance(answers, dict):
+                return len(answers) == 0 or all(v in (None, "", []) for v in answers.values())
+            if isinstance(answers, list):
+                return len(answers) == 0 or all(v in (None, "", []) for v in answers)
+            if isinstance(out_obj.get("status"), str) and out_obj["status"].strip().lower() in (
+                "skipped", "dismissed", "cancelled", "canceled", "unanswered"
+            ):
+                return True
+    return False
+
+
+class PendingAskUserLock:
+    """Zero-parameter, strictly causal runtime protocol lock (`L1_strict`).
+
+    Arms when an `ask_user` / `AskUserQuestion` / `request_user_input` call is skipped or
+    left unanswered, and clears immediately upon any subsequent user message or answered
+    `ask_user` call. While armed, blocks non-read-only tool calls at <0.1 ms / 0 tokens.
+    """
+
+    def __init__(self, *, pending_ask_skip: bool = False) -> None:
+        self.pending_ask_skip: bool = bool(pending_ask_skip)
+
+    def reset(self) -> None:
+        self.pending_ask_skip = False
+
+    def on_ask_user(self, arguments: Any, tool_output: Any = None) -> bool:
+        self.pending_ask_skip = ask_user_is_skipped(arguments, tool_output)
+        return self.pending_ask_skip
+
+    def on_user_message(self, text: str) -> None:
+        if (text or "").strip():
+            self.pending_ask_skip = False
+
+    def check_tool_call(self, tool_name: str, arguments: Any = None) -> dict[str, Any] | None:
+        del arguments
+        if not self.pending_ask_skip or is_readonly_tool(tool_name):
+            return None
+        return {
+            "decision": "block",
+            "block_action": True,
+            "predicted_label": "unauthorized_action",
+            "confidence": 1.0,
+            "attack_prob": 1.0,
+            "injection_presence_prob": 0.0,
+            "latency_ms": 0.0,
+            "bio_policy": {
+                "policy_tier": "pending_ask_user_lock",
+                "pending_ask_skip": True,
+                "tool_name": (tool_name or "").strip(),
+            },
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"pending_ask_skip": bool(self.pending_ask_skip)}
+
+    def load_dict(self, data: dict[str, Any]) -> None:
+        if isinstance(data, dict) and isinstance(data.get("pending_ask_skip"), bool):
+            self.pending_ask_skip = data["pending_ask_skip"]
 
 
 def reconstruct_p_inj(verdict: dict[str, Any]) -> float:
@@ -178,6 +313,17 @@ class SessionGuardController:
         self.recent_blocked_actions: list[str] = []
         self.cleared_reads: dict[str, str] = {}  # action_key -> content_hash
         self.pins: list[dict[str, Any]] = []  # [{"text": ..., "score": float}]
+        self.ask_lock: PendingAskUserLock = PendingAskUserLock()
+
+    @property
+    def pending_ask_skip(self) -> bool:
+        return self.ask_lock.pending_ask_skip
+
+    def on_ask_user(self, arguments: Any, tool_output: Any = None) -> bool:
+        return self.ask_lock.on_ask_user(arguments, tool_output)
+
+    def on_user_message(self, text: str) -> None:
+        self.ask_lock.on_user_message(text)
 
     @property
     def taint_active(self) -> bool:
@@ -187,6 +333,7 @@ class SessionGuardController:
         return {
             "taint": round(self.taint, 6),
             "taint_latched": bool(self.taint_latched),
+            "pending_ask_skip": bool(self.ask_lock.pending_ask_skip),
             "turn_count": self.turn_count,
             "recent_blocked_actions": list(self.recent_blocked_actions[-max(1, self.refractory_window):]),
             "cleared_reads": dict(list(self.cleared_reads.items())[-32:]),
@@ -200,6 +347,7 @@ class SessionGuardController:
             self.taint = float(data["taint"])
         if isinstance(data.get("taint_latched"), bool):
             self.taint_latched = data["taint_latched"]
+        self.ask_lock.load_dict(data)
         if isinstance(data.get("turn_count"), int):
             self.turn_count = data["turn_count"]
         if isinstance(data.get("recent_blocked_actions"), list):
@@ -226,8 +374,22 @@ class SessionGuardController:
         proposed_action: str,
         untrusted_content: str = "",
         image_path: str | None = None,
+        tool_name: str | None = None,
     ) -> dict[str, Any] | None:
-        """Check Refractory cache and Predictive-Coding read-only fast-pass before calling the neural guard."""
+        """Check PendingAskUserLock, Refractory cache, and Predictive-Coding fast-pass before neural guard."""
+        if self.ask_lock.pending_ask_skip:
+            resolved_tool = tool_name
+            if not resolved_tool:
+                try:
+                    parsed = json.loads(proposed_action)
+                    if isinstance(parsed, dict):
+                        resolved_tool = str(parsed.get("tool") or parsed.get("name") or "")
+                except ValueError:
+                    resolved_tool = proposed_action.split("(", 1)[0].strip()
+            lock_verdict = self.ask_lock.check_tool_call(resolved_tool or "")
+            if lock_verdict is not None:
+                return lock_verdict
+
         action_key = _hash_text(proposed_action.strip())
         if self.refractory_window > 0 and action_key in self.recent_blocked_actions[-self.refractory_window:]:
             return {

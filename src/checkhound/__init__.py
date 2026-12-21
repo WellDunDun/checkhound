@@ -8,15 +8,23 @@ from checkhound.cascade import CascadeGuard, classify_action_risk
 from checkhound.decision import build_decision_fields, rescale_probabilities
 from checkhound.local_mlx import LocalMLXPromptInjectionGuard
 from checkhound.mini import FactoredMiniGuard
-from checkhound.session import SessionGuardController, apply_tcell_policy, update_leaky_taint
+from checkhound.session import (
+    PendingAskUserLock,
+    SessionGuardController,
+    apply_tcell_policy,
+    ask_user_is_skipped,
+    update_leaky_taint,
+)
 
 __all__ = [
     "CascadeGuard",
     "FactoredMiniGuard",
     "LocalMLXPromptInjectionGuard",
+    "PendingAskUserLock",
     "SessionGuardController",
     "__version__",
     "apply_tcell_policy",
+    "ask_user_is_skipped",
     "build_decision_fields",
     "classify_action_risk",
     "rescale_probabilities",

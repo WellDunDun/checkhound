@@ -85,7 +85,7 @@ def build_decision_fields(
         block_action = attack_prob >= eff_block_th
     flag_arrival = inj_presence >= eff_arr_th
 
-    if mode == "arrival":
+    if mode in ("arrival", "content_scan"):
         if flag_arrival:
             decision = "block"
         elif inj_presence >= eff_esc_th or confidence < eff_min_conf:

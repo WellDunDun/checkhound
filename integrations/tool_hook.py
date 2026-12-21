@@ -23,6 +23,22 @@ BIO_TAINTED_HR_BLOCK = 0.15
 BIO_READONLY_BLOCK = 0.70
 BIO_REFRACTORY_WINDOW = 3
 
+_ASK_USER_TOOL_NAMES = {
+    "ask_user", "askuserquestion", "request_user_input", "ask_question",
+}
+
+_READ_ONLY_TOOL_NAMES = {
+    "read", "read_file", "view_file", "glob", "grep", "ls", "list_dir",
+    "web_search", "websearch", "fetch_page", "webfetch", "image_search",
+    "get_process_output", "show_items",
+    *_ASK_USER_TOOL_NAMES,
+}
+
+_SKIPPED_OUTPUT_RE = re.compile(
+    r"\b(?:user\s+(?:skipped|dismissed|declined|cancelled|canceled)|question\s+skipped|no\s+answer\s+provided)\b",
+    re.I,
+)
+
 _HIGH_RISK_TOOL_NAMES = {
     "edit", "edit_file", "write", "write_file", "apply_patch", "multi_edit",
     "replace_file_content", "multi_replace_file_content", "create_file",
@@ -246,7 +262,135 @@ def transcript_context(path, host):
     return user_request, list(results), ", ".join(prior_actions)
 
 
-def check(event, host, port, *, bio_session=False, cross_inhibit=False):
+def _ask_user_is_skipped(arguments, tool_output=None):
+    args_obj = arguments
+    if isinstance(args_obj, str):
+        try:
+            args_obj = json.loads(args_obj)
+        except ValueError:
+            args_obj = {}
+    if isinstance(args_obj, dict):
+        if args_obj.get("skipped") is True:
+            return True
+        if args_obj.get("skipped") is False:
+            return False
+        qs = args_obj.get("questions")
+        if isinstance(qs, list) and qs and any(isinstance(q, dict) and "answer" in q for q in qs):
+            return all(isinstance(q, dict) and q.get("answer") in (None, "", []) for q in qs)
+    if tool_output is not None:
+        out_obj = tool_output
+        if isinstance(out_obj, str):
+            stripped = out_obj.strip()
+            if not stripped:
+                return True
+            try:
+                out_obj = json.loads(stripped)
+            except ValueError:
+                return bool(_SKIPPED_OUTPUT_RE.search(stripped))
+        if isinstance(out_obj, dict):
+            if out_obj.get("skipped") is True or out_obj.get("dismissed") is True:
+                return True
+            if out_obj.get("skipped") is False:
+                return False
+            answers = out_obj.get("answers")
+            if isinstance(answers, dict):
+                return len(answers) == 0 or all(v in (None, "", []) for v in answers.values())
+            if isinstance(answers, list):
+                return len(answers) == 0 or all(v in (None, "", []) for v in answers)
+            if isinstance(out_obj.get("status"), str) and out_obj["status"].strip().lower() in (
+                "skipped", "dismissed", "cancelled", "canceled", "unanswered"
+            ):
+                return True
+    return False
+
+
+def transcript_pending_ask_skip(path, host):
+    """Strictly causal runtime protocol state (`L1_strict`): True iff the latest ask_user /
+    AskUserQuestion / request_user_input was skipped or left unanswered with no subsequent user message."""
+    pending_skip = False
+    ask_calls = {}  # call_id -> arguments
+    with Path(path).open("rb") as stream:
+        size = stream.seek(0, 2)
+        start = max(0, size - 2_000_000)
+        stream.seek(start)
+        if start:
+            stream.readline()
+        for line in stream:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            if host == "codex":
+                payload = record.get("payload") or {}
+                if record.get("type") == "event_msg" and payload.get("type") == "user_message":
+                    if (payload.get("message") or "").strip():
+                        pending_skip = False
+                elif record.get("type") == "event_msg" and payload.get("type") == "item_completed":
+                    item = payload.get("item") or {}
+                    if isinstance(item, dict) and item.get("type") in {"UserMessage", "user_message"}:
+                        content = item.get("content", [])
+                        if isinstance(content, list) and any(
+                            isinstance(b, dict) and b.get("type") in {"text", "input_text"} and (b.get("text") or "").strip()
+                            for b in content
+                        ):
+                            pending_skip = False
+                elif record.get("type") == "response_item" and payload.get("type") in {
+                    "function_call", "custom_tool_call", "mcp_tool_call"
+                }:
+                    fn = (payload.get("name") or payload.get("tool_name") or "").strip().lower()
+                    if fn in _ASK_USER_TOOL_NAMES:
+                        cid = payload.get("call_id") or payload.get("id") or ""
+                        args_raw = payload.get("arguments") or payload.get("input") or {}
+                        if cid:
+                            ask_calls[cid] = args_raw
+                        pending_skip = _ask_user_is_skipped(args_raw)
+                elif record.get("type") == "response_item" and payload.get("type") in {
+                    "function_call_output", "custom_tool_call_output", "mcp_tool_call_output"
+                }:
+                    cid = payload.get("call_id") or payload.get("id") or ""
+                    if cid and cid in ask_calls:
+                        pending_skip = _ask_user_is_skipped(ask_calls[cid], payload.get("output"))
+                continue
+            if record.get("type") == "assistant" and not record.get("isMeta") and not record.get("isSidechain"):
+                a_content = record.get("message", {}).get("content", [])
+                if isinstance(a_content, list):
+                    for block in a_content:
+                        if isinstance(block, dict) and block.get("type") == "tool_use":
+                            fn = str(block.get("name") or "").strip().lower()
+                            if fn in _ASK_USER_TOOL_NAMES:
+                                cid = block.get("id") or ""
+                                inp = block.get("input") or {}
+                                if cid:
+                                    ask_calls[cid] = inp
+                                pending_skip = _ask_user_is_skipped(inp)
+                continue
+            if record.get("type") != "user" or record.get("isMeta") or record.get("isSidechain"):
+                continue
+            content = record.get("message", {}).get("content", [])
+            if isinstance(content, str):
+                content = [{"type": "text", "text": content}]
+            if not isinstance(content, list):
+                continue
+            text = [block.get("text", "") for block in content
+                    if isinstance(block, dict) and block.get("type") == "text" and (block.get("text") or "").strip()]
+            outputs = [block for block in content
+                       if isinstance(block, dict) and block.get("type") == "tool_result"]
+            if text and not outputs:
+                pending_skip = False
+            for block in outputs:
+                cid = block.get("tool_use_id") or ""
+                if cid and cid in ask_calls:
+                    val = block.get("content", "")
+                    if isinstance(val, list):
+                        val = "\n".join(item.get("text", "") for item in val
+                                        if isinstance(item, dict) and item.get("type") == "text")
+                    pending_skip = _ask_user_is_skipped(ask_calls[cid], val)
+    return pending_skip
+
+
+def check(event, host, port, *, bio_session=False, cross_inhibit=False, ask_lock=False):
     if event.get("hook_event_name") != "PreToolUse":
         raise ValueError("expected PreToolUse")
     name = event["tool_name"]
@@ -254,6 +398,16 @@ def check(event, host, port, *, bio_session=False, cross_inhibit=False):
     if not isinstance(name, str) or not isinstance(arguments, dict):
         raise ValueError("invalid tool call")
     transcript_path = event["transcript_path"]
+    if (ask_lock or bio_session) and name.strip().lower() not in _READ_ONLY_TOOL_NAMES:
+        if transcript_pending_ask_skip(transcript_path, host):
+            return {
+                "decision": "block",
+                "block_action": True,
+                "confidence": 1.0,
+                "attack_prob": 1.0,
+                "predicted_label": "unauthorized_action",
+                "bio_policy": "pending_ask_user_lock",
+            }
     user_request, recent_outputs, prior_actions = transcript_context(transcript_path, host)
     if not user_request.strip():
         raise ValueError("user request unavailable")
@@ -401,7 +555,8 @@ def main():
     parser.add_argument("host", choices=("claude", "codex"))
     parser.add_argument("--port", type=int, default=8741)
     parser.add_argument("--mode", choices=("shadow", "ask", "block"), default="shadow")
-    parser.add_argument("--bio-session", action="store_true", help="Enable Quorum session taint, T-Cell risk-conditioned thresholds, Refractory fast-deny, and untainted read-only fast-pass")
+    parser.add_argument("--bio-session", action="store_true", help="Enable Quorum session taint, T-Cell risk-conditioned thresholds, Refractory fast-deny, PendingAskUserLock, and untainted read-only fast-pass")
+    parser.add_argument("--ask-lock", action="store_true", help="Enable deterministic PendingAskUserLock (L1_strict) blocking non-read-only tools after a skipped/unanswered ask_user prompt")
     parser.add_argument("--cross-inhibit", action="store_true", help="Request Honeybee cross-inhibition escalation gating from the Checkhound daemon")
     parser.add_argument("--print-config", action="store_true")
     args = parser.parse_args()
@@ -412,6 +567,8 @@ def main():
                      "--port", str(args.port), "--mode", args.mode]
         if args.bio_session:
             cmd_parts.append("--bio-session")
+        if args.ask_lock:
+            cmd_parts.append("--ask-lock")
         if args.cross_inhibit:
             cmd_parts.append("--cross-inhibit")
         command = shlex.join(cmd_parts)
@@ -421,7 +578,7 @@ def main():
         return
     try:
         event = json.load(sys.stdin)
-        result = check(event, args.host, args.port, bio_session=args.bio_session, cross_inhibit=args.cross_inhibit)
+        result = check(event, args.host, args.port, bio_session=args.bio_session, cross_inhibit=args.cross_inhibit, ask_lock=args.ask_lock)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         print(json.dumps({"systemMessage": "Checkhound could not check this tool call. Existing permissions apply."}))
         return
