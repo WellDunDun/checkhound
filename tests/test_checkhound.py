@@ -32,6 +32,8 @@ from checkhound.mini import (
 def test_version_and_model_registry() -> None:
     assert __version__ == "0.4.0"
     assert set(MODEL_REGISTRY) == {
+        "checkhound-4b-v2-fast",
+        "checkhound-4b-v2-cot",
         "checkhound-mini",
         "checkhound-mini-v4.1",
         "checkhound-mini-v4",

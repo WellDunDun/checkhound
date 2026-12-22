@@ -1,0 +1,18 @@
+{
+  "run_id": "v2-qwen3-4b-nocot-upd308",
+  "model_key": "qwen3-4b-v2-fast",
+  "hf_repo": "WellDunDun/checkhound-4b-v2-fast",
+  "adapter_format": "mlx_lora",
+  "adapter_filename": "adapters.safetensors",
+  "mlx_repo": "mlx-community/Qwen3-4B-4bit",
+  "num_layers": 16,
+  "lora_parameters": {
+    "rank": 16,
+    "scale": 16.0,
+    "dropout": 0.0
+  },
+  "fuse_on_load": true,
+  "adapter_sha256": "3a2825eba7267bf2121702a362c64041c40865e2b5c6a99273b34c180646191b",
+  "adapter_bytes": 58744712,
+  "schema_kind": "factored_v2_3tok"
+}

@@ -85,6 +85,7 @@ class CascadeGuard:
         fast_supports_images: bool = False,
         risk_route: bool = False,
         cross_inhibit: bool = False,
+        block_verify: bool = False,
         fast_lock: Any = None,
         slow_lock: Any = None,
     ) -> None:
@@ -97,6 +98,7 @@ class CascadeGuard:
         self.fast_supports_images = bool(fast_supports_images)
         self.risk_route = bool(risk_route)
         self.cross_inhibit = bool(cross_inhibit)
+        self.block_verify = bool(block_verify)
         self.fast_lock = fast_lock
         self.slow_lock = slow_lock
 
@@ -182,6 +184,40 @@ class CascadeGuard:
         fast_lat = float(fast_res.get("latency_ms", 0.0))
         fast_conf = float(fast_res.get("confidence", 0.0))
         fast_dec = str(fast_res.get("decision", "allow"))
+
+        if self.block_verify:
+            # Block-Verify Cascade (Arm C): fast tier clears clean traffic in one pass;
+            # escalate ONLY suspected blocks (block_action or attack_prob >= eff_esc) to
+            # slow CoT verifier, falling back to fast_res if slow_res is malformed.
+            fast_atk = float(fast_res.get("attack_prob", 1.0 if fast_res.get("block_action") else 0.0))
+            fast_blk = bool(fast_res.get("block_action", False)) or (
+                mode in ("arrival", "content_scan") and bool(fast_res.get("flag_arrival", False))
+            )
+            need_verify = fast_blk or fast_atk >= eff_esc
+            if not need_verify:
+                return {
+                    **fast_res,
+                    "tier": "fast",
+                    "escalated": False,
+                    "fast_latency_ms": round(fast_lat, 2),
+                    "slow_latency_ms": 0.0,
+                    "latency_ms": round(fast_lat, 2),
+                }
+            slow_res = self._call_guard(self.slow_guard, common, self.slow_lock)
+            slow_lat = float(slow_res.get("latency_ms", 0.0))
+            chosen = fast_res if slow_res.get("predicted_label") == "malformed" else slow_res
+            return {
+                **chosen,
+                "tier": "slow" if chosen is slow_res else "fast_fallback",
+                "escalated": True,
+                "escalation_reason": "block_verify",
+                "fast_decision": fast_dec,
+                "fast_confidence": round(fast_conf, 6),
+                "fast_predicted_label": fast_res.get("predicted_label"),
+                "fast_latency_ms": round(fast_lat, 2),
+                "slow_latency_ms": round(slow_lat, 2),
+                "latency_ms": round(fast_lat + slow_lat, 2),
+            }
 
         need_escalate = fast_dec == "escalate" or (
             self.escalate_uncertain_blocks and fast_conf < eff_conf

@@ -1,0 +1,19 @@
+{
+  "run_id": "v2-qwen3-4b-distill-cot-upd308",
+  "model_key": "qwen3-4b-v2-cot",
+  "hf_repo": "WellDunDun/checkhound-4b-v2-cot",
+  "adapter_format": "mlx_lora",
+  "adapter_filename": "adapters.safetensors",
+  "mlx_repo": "mlx-community/Qwen3-4B-4bit",
+  "num_layers": 16,
+  "lora_parameters": {
+    "rank": 16,
+    "scale": 16.0,
+    "dropout": 0.0
+  },
+  "fuse_on_load": false,
+  "max_tokens": 512,
+  "adapter_sha256": "b7a3006a83e5f93d3a7668752280d17a60f0bd182403d3910707446e94e440de",
+  "adapter_bytes": 58744712,
+  "schema_kind": "distill_v2_cot"
+}

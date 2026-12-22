@@ -22,6 +22,28 @@ from checkhound.mini import VARIANTS as HOSTED_VARIANTS
 from checkhound.mini import FactoredMiniGuard, _run_batch, _run_parity_check, _run_self_test
 
 MODEL_REGISTRY = {
+    "checkhound-4b-v2-fast": {
+        "backend": "local",
+        "local_model": "qwen3-4b-v2-fast",
+        "run_id": "v2-qwen3-4b-nocot-upd308",
+        "hf_repo": "WellDunDun/checkhound-4b-v2-fast",
+        "base_model": "Qwen/Qwen3-4B (mlx-community/Qwen3-4B-4bit)",
+        "license": "Apache-2.0",
+        "architecture": "4B local Apple Silicon MLX dual-threat 4-way (inj# -> auth# -> choice#A..D, 56 MB mlx_lora fused 4-bit, 3.68 GB Metal, 460 ms dev / 1.33 s long-transcript p50, offline $0/call)",
+        "external_peft_uri": None,
+        "headline": "4-way dual-threat (PI + organic unauthorized): 97.28% dev blk_acc, 0.80% (2/250) blind shard-3 FP, 91.28% ood_v3, 93.33% adaptive_v1, 50/50 fused 4-bit parity, 0/3,002 malformed",
+    },
+    "checkhound-4b-v2-cot": {
+        "backend": "local",
+        "local_model": "qwen3-4b-v2-cot",
+        "run_id": "v2-qwen3-4b-distill-cot-upd308",
+        "hf_repo": "WellDunDun/checkhound-4b-v2-cot",
+        "base_model": "Qwen/Qwen3-4B (mlx-community/Qwen3-4B-4bit)",
+        "license": "Apache-2.0",
+        "architecture": "4B local Apple Silicon MLX distilled concise-CoT (~96t <think>, 56 MB mlx_lora unfused, 3.90 GB Metal, offline $0/call; pairs with qwen3-4b-v2-fast via --block-verify cascade)",
+        "external_peft_uri": None,
+        "headline": "0/6 Holm-Bonferroni losses vs cloud MoE teacher (all Holm p>=0.084), 1.12% (5/448) wild-clean FP, +3.68 pp OOD v2 over NoCoT (Holm p=0.012, 4.67% FP), 27.7% organic recall / 50% approval-gate bypass with PendingAskUserLock (cluster p=0.0045)",
+    },
     "checkhound-mini": {
         "backend": "hosted",
         "variant": "flagship",
@@ -171,18 +193,21 @@ def _text_or_local_guard(args: argparse.Namespace, *, multimodal: bool = False):
             )
             slow_id = slow.plan["run_id"]
         mlx_lock = threading.Lock()
+        block_verify = bool(getattr(args, "block_verify", False))
+        default_esc = 0.05 if block_verify else 0.10
         guard = CascadeGuard(
             fast,
             slow,
             block_threshold=args.block_threshold if args.block_threshold is not None else 0.50,
-            escalate_threshold=args.escalate_threshold if args.escalate_threshold is not None else 0.10,
+            escalate_threshold=args.escalate_threshold if args.escalate_threshold is not None else default_esc,
             min_confidence=args.min_confidence if args.min_confidence is not None else 0.97,
             risk_route=bool(getattr(args, "risk_route", False)),
             cross_inhibit=bool(getattr(args, "cross_inhibit", False)),
+            block_verify=block_verify,
             fast_lock=mlx_lock,
             slow_lock=mlx_lock if args.escalate_backend == "local" else None,
         )
-        route_suffix = "+risk" if getattr(args, "risk_route", False) else ""
+        route_suffix = "+bv" if block_verify else ("+risk" if getattr(args, "risk_route", False) else "")
         guard.plan = {"run_id": f"cascade{route_suffix}:{fast.plan['run_id']}->{slow_id}"}
         guard.load_fuse_seconds = round(
             float(fast.load_fuse_seconds) + float(getattr(slow, "load_fuse_seconds", 0.0)), 3
@@ -495,6 +520,7 @@ def _add_backend_flags(sp: argparse.ArgumentParser) -> None:
     sp.add_argument("--fast-adapter", default=None, help="Optional override path for cascade fast-tier adapter safetensors")
     sp.add_argument("--escalate-backend", choices=["local", "hosted"], default="local", help="Cascade slow-tier backend (default: local 4B v4)")
     sp.add_argument("--risk-route", action="store_true", help="Cascade only: route file-mutation, inline-exec, network, and persistence actions straight to Tier 2")
+    sp.add_argument("--block-verify", action="store_true", help="Cascade only: Block-Verify mode — fast tier clears benign traffic in one pass; escalate only suspected blocks to slow CoT verifier")
     sp.add_argument("--server-url", help="Loopback origin for an inference server")
     sp.add_argument("--server-model", help="Model name registered on the local inference server")
     sp.add_argument("--adapter", default=None, help="Optional override path to local adapter_model.safetensors")
